@@ -1,0 +1,9 @@
+{
+  "fund_code": "110020",
+  "share_class": "A",
+  "confirmation_days": 1,
+  "settlement_days": 3,
+  "cutoff": "15:00",
+  "source": "manual timing assumption",
+  "note": "确认天数、到账天数和截止时间需要根据基金合同或销售渠道复核。公开 AKShare 规则响应未提供这些字段。"
+}

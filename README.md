@@ -59,5 +59,6 @@ uv run python scripts/example_simulation.py
 ```
 
 默认只写临时数据库，示例输出均为模拟结果。接口与限制见
-[模拟引擎说明](docs/simulation/phase3.md)。Phase 2 数据平台尚未对接，
-Raspberry Pi ARM64 实机仍待验证。
+[模拟引擎说明](docs/simulation/phase3.md)。Phase 2 已提供基金净值、指数日线和交易日历的离线可测采集链路，实际采集命令为
+`uv run fundpilot collect --universe configs/universe.json`。盘中数据及 Raspberry Pi ARM64 实机仍待验证，详见
+[Phase 2 数据平台说明](docs/data/phase2-data-platform.md)。

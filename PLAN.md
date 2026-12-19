@@ -95,7 +95,7 @@ P3：长期研究方向，暂时不纳入主要开发路径。
 | --- | --- | --- | --- |
 | 0 | 技术及可行性验证 | P0 | Completed |
 | 1 | 项目基础设施 | P0 | Completed |
-| 2 | 金融数据平台 | P0 | Pending |
+| 2 | 金融数据平台 | P0 | IN PROGRESS（已完成日频基础链路，盘中及扩展数据待补） |
 | 3 | 基金交易模拟引擎 | P0 | Completed (offline synthetic validation) |
 | 4 | 量化策略与回测 | P0 | Pending |
 | 5 | 持续模拟投资 | P0 | Pending |
@@ -167,12 +167,12 @@ Priority: P0
 - [x] 验证基金基本信息获取。
 - [x] 验证基金单位净值获取。
 - [x] 验证基金累计净值获取。
-- [ ] 验证基金分红数据获取。
+- [x] 验证基金分红数据获取（000001 返回 25 条，110020 返回空表）。
 - [x] 验证指数历史行情获取。
 - [ ] 验证指数分钟级行情获取（东方财富接口限流，待重试）。
 - [x] 验证基金申购及赎回状态获取。
 - [x] 验证基金费率获取。
-- [ ] 验证交易日历获取。
+- [x] 验证交易日历获取。
 - [x] 对比至少两个来源的指数日行情字段（新浪/腾讯）。
 - [x] 记录接口响应时间及调用限制。
 - [ ] 确认数据使用授权范围。
@@ -303,24 +303,30 @@ Priority: P0
 
 Priority: P0
 
-- [ ] 设计统一 DataProvider 接口。
-- [ ] 实现主数据源。
-- [ ] 实现备用数据源。
-- [ ] 实现请求超时。
-- [ ] 实现请求重试。
-- [ ] 实现调用频率控制。
-- [ ] 实现接口健康检查。
-- [ ] 实现数据来源追踪。
-- [ ] 实现数据缓存。
-- [ ] 实现数据质量报告。
+- [x] 设计统一 DataProvider 接口。
+- [x] 实现主数据源（AKShare 基金净值、指数日线、交易日历）。
+- [x] 实现备用数据源（指数新浪/腾讯适配器）。
+- [x] 实现请求超时。
+- [x] 实现有限重试及指数退避。
+- [x] 实现调用频率控制。
+- [x] 实现接口健康检查记录。
+- [x] 实现数据来源追踪。
+- [x] 实现有限期内存缓存。
+- [x] 实现数据质量报告和隔离。
 
 ## 2.3 Database Design
 
-Priority: P0
+规划的数据表中，以下 Phase 2 基础表已实现：
 
-规划以下数据表。
+- [x] fund_nav
+- [x] index_daily
+- [x] trading_calendar
+- [x] ingestion_jobs
+- [x] provider_health
+- [x] data_quality_events
+- [x] data_versions
 
-### Reference Data
+以下参考数据、扩展行情和运营表仍待实现：
 
 - [ ] fund_info
 - [ ] fund_share_class
@@ -328,27 +334,14 @@ Priority: P0
 - [ ] fund_benchmark
 - [ ] fund_fee_rules
 - [ ] fund_trading_rules
-- [ ] trading_calendar
-- [ ] index_info
-
-### Market Data
-
-- [ ] fund_nav
 - [ ] fund_dividend
 - [ ] fund_holdings
 - [ ] fund_scale
-- [ ] index_daily
+- [ ] index_info
 - [ ] index_minute
 - [ ] index_valuation
 - [ ] etf_daily
 - [ ] exchange_rate
-
-### Operational Data
-
-- [ ] ingestion_jobs
-- [ ] provider_health
-- [ ] data_quality_events
-- [ ] data_versions
 - [ ] data_snapshots
 
 ## 2.4 Historical Data Collection
@@ -1348,3 +1341,53 @@ Next Action:
 #### 下一阶段
 
 先完成 Phase 2 数据平台与模拟引擎的对接，再推进 Phase 4 策略与回测。
+
+### 2026-12-19 — Phase 2 日频数据基础链路
+
+Completed:
+
+- 新增配置化研究范围 `configs/universe.json`。
+- 新增统一数据契约、Provider 接口、AKShare 日频适配器、来源健康记录和重试/限频/缓存策略。
+- 新增 SQLite 日频数据仓储，保存任务、来源、版本、可用时间和质量事件。
+- 实现幂等写入、重叠窗口增量、历史修订追踪、`as_of` 时点查询和来源冲突阻断。
+- 实现重复、缺失日期、异常涨跌幅、空响应及非法数值检查，问题批次隔离。
+- 新增 `fundpilot collect --universe configs/universe.json`。
+
+Validation:
+
+- `pytest`: 110 passed。
+- `ruff check .`: passed。
+- `ruff format --check .`: passed。
+- `mypy src`: passed。
+- 网络探测成功获取 110020 基金净值、sh000300 指数日线和交易日历各 14 条样本。
+
+Known limitations:
+
+- 盘中行情、日内快照、基金参考数据、分红/费率/持仓、宏观和新闻数据尚未实现。
+- AKShare 当前适配器对外部异常只返回受控失败，尚未提供不同供应商之间的完整字段交叉映射。
+- 数据源授权、长期调度、断点续传和 Raspberry Pi ARM64 仍待验证。
+
+Next Action:
+
+补齐基金信息和费率规则表，再实现实际交易日历驱动的增量调度及盘中快照。
+
+### 2026-12-19 — Phase 2 可验证项复核
+
+验证结果：
+
+- 完整离线测试 `pytest --cov=fundpilot`: 110 passed，总覆盖率 89%。
+- `ruff check .`、`ruff format --check .` 和 `mypy src` 通过。
+- 框架脚本验证 Parquet 往返、DuckDB 重开、QuantStats 指标和 PyPortfolioOpt 最小波动组合成功。
+- 版本探测：AKShare 1.20.82、DuckDB 2.0.1、PyArrow 26.0.1、QuantStats 0.0.86、PyPortfolioOpt 1.6.0、xalpha 0.13.0。
+- xalpha `policy.scheduled` 仍只记录一笔 `-100` 现金流，预期两笔 `-200` 未通过，保留为已知限制，未将其作为基金回测引擎采用依据。
+- AKShare 公开接口复核成功：基金列表 30,973 行、基金基本信息 14 行、单位净值 4,208 行、累计净值 4,208 行、申赎状态 30,000 行、费率 4 行、沪深300 新浪日线 6,055 行、交易日历 8,797 行。
+- 分红接口对 000001 返回 25 条、161725 返回 3 条，110020 返回空表，确认空表是样本差异。
+- 东方财富分钟接口和备用日线在复核时触发 Push2 限流，未标记成功，也未继续重复请求。
+- 使用真实公开数据完成 SQLite 采集，交易日截止到 2026-12-18 时三个任务均为质量评分 100 且可用。数据库保存基金净值 2,671 条、指数日线 2,663 条和交易日历 2,663 条。
+- `fundpilot doctor`、DCA 示例和 Phase 3 模拟示例通过。
+- 当前开发机为 x86_64，Python 3.12.16，uv 0.13.8。Docker 未安装，Raspberry Pi ARM64 未连接，因此这两项无法验证。
+
+已知问题：
+
+- 默认以当天日期采集时，周末或节假日无法仅依据“开放日列表”证明日期覆盖完整，命令会保守返回退出码 2。使用最近交易日，例如 `--end 2026-12-18`，可完成完整性验证。
+- 公开数据接口的调用授权和长期稳定性仍需单独确认。

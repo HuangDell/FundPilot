@@ -1,0 +1,42 @@
+{
+  "akshare": {
+    "version": "1.20.82",
+    "python": ">=3.11.5",
+    "license": "MIT"
+  },
+  "duckdb": {
+    "version": "2.0.1",
+    "python": ">=3.11.0",
+    "license": null
+  },
+  "pyarrow": {
+    "version": "26.0.1",
+    "python": ">=3.11",
+    "license": "Apache-2.0"
+  },
+  "quantstats": {
+    "version": "0.0.86",
+    "python": ">=3.10",
+    "license": "Apache-2.0"
+  },
+  "PyPortfolioOpt": {
+    "version": "1.6.0",
+    "python": null,
+    "license": "MIT License\n\nCopyright (c) 2018 Robert Andrew Martin\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+  },
+  "xalpha": {
+    "version": "0.13.0",
+    "python": null,
+    "license": null,
+    "scheduled_cash_sum": -100.0,
+    "expected_cash_sum": -200,
+    "scheduled_check_passed": false
+  },
+  "checks": [
+    "Parquet roundtrip",
+    "DuckDB reopen",
+    "QuantStats comp/max_drawdown",
+    "PyPortfolioOpt min_volatility",
+    "xalpha scheduled cash trades recorded separately"
+  ]
+}

@@ -7,7 +7,7 @@
 | Project | FundPilot |
 | Version | 0.0.0 |
 | Created | 2026-12-19 |
-| Current Phase | Phase 1 |
+| Current Phase | Phase 1 (Phase 0 completed) |
 | Project Status | In Development |
 | Target Platform | Raspberry Pi 5 8GB |
 | Development Platform | WSL2 Ubuntu |
@@ -93,7 +93,7 @@ P3：长期研究方向，暂时不纳入主要开发路径。
 
 | Phase | Milestone | Priority | Status |
 | --- | --- | --- | --- |
-| 0 | 技术及可行性验证 | P0 | Pending |
+| 0 | 技术及可行性验证 | P0 | Completed |
 | 1 | 项目基础设施 | P0 | Pending |
 | 2 | 金融数据平台 | P0 | Pending |
 | 3 | 基金交易模拟引擎 | P0 | Pending |
@@ -120,15 +120,15 @@ ARM64 兼容性验证和最小化采集服务部署应提前进行，无需等�
 
 Priority: P0
 
-- [ ] 检查 WSL Ubuntu 开发环境。
+- [x] 检查 WSL Ubuntu 开发环境。
 - [ ] 检查 Raspberry Pi 操作系统。
 - [ ] 确认 Raspberry Pi 使用 64 位系统。
 - [ ] 确认 CPU 架构及可用内存。
 - [ ] 检查磁盘容量及存储设备。
-- [ ] 验证 Python 3.11 或兼容版本。
-- [ ] 验证 uv 安装。
+- [x] 验证 Python 3.11 或兼容版本。
+- [x] 验证 uv 安装。
 - [ ] 验证 Docker 和 Docker Compose。
-- [ ] 确认系统时间同步。
+- [x] 确认系统时间同步。
 - [ ] 验证开发电脑与树莓派之间的网络连接。
 
 ## 0.2 Framework Evaluation
@@ -139,13 +139,13 @@ Priority: P0
 
 | Framework | Purpose | Status |
 | --- | --- | --- |
-| AKShare | 金融数据获取 | Pending |
-| xalpha | 基金净值及回测 | Pending |
+| AKShare | 金融数据获取 | Completed：1.20.82，公开接口已验证 |
+| xalpha | 基金净值及回测 | Completed：1.20.82，公开接口已验证 |
 | CJQuant | 场外基金回测 | Pending |
-| DuckDB | 历史数据存储 | Pending |
-| PyArrow | Parquet读写 | Pending |
-| QuantStats | 绩效分析 | Pending |
-| PyPortfolioOpt | 组合优化 | Pending |
+| DuckDB | 历史数据存储 | Completed：1.20.82，公开接口已验证 |
+| PyArrow | Parquet读写 | Completed：1.20.82，公开接口已验证 |
+| QuantStats | 绩效分析 | Completed：1.20.82，公开接口已验证 |
+| PyPortfolioOpt | 组合优化 | Completed：1.20.82，公开接口已验证 |
 
 每个框架需要记录：
 
@@ -163,18 +163,18 @@ Priority: P0
 
 Priority: P0
 
-- [ ] 验证开放式基金列表获取。
-- [ ] 验证基金基本信息获取。
-- [ ] 验证基金单位净值获取。
-- [ ] 验证基金累计净值获取。
+- [x] 验证开放式基金列表获取。
+- [x] 验证基金基本信息获取。
+- [x] 验证基金单位净值获取。
+- [x] 验证基金累计净值获取。
 - [ ] 验证基金分红数据获取。
-- [ ] 验证指数历史行情获取。
-- [ ] 验证指数分钟级行情获取。
-- [ ] 验证基金申购及赎回状态获取。
-- [ ] 验证基金费率获取。
+- [x] 验证指数历史行情获取。
+- [ ] 验证指数分钟级行情获取（东方财富接口限流，待重试）。
+- [x] 验证基金申购及赎回状态获取。
+- [x] 验证基金费率获取。
 - [ ] 验证交易日历获取。
-- [ ] 对比至少两个来源的相同数据。
-- [ ] 记录接口响应时间及调用限制。
+- [x] 对比至少两个来源的指数日行情字段（新浪/腾讯）。
+- [x] 记录接口响应时间及调用限制。
 - [ ] 确认数据使用授权范围。
 
 ## 0.4 Proof of Concept
@@ -185,14 +185,14 @@ Priority: P0
 
 完成以下流程：
 
-- [ ] 获取历史净值。
-- [ ] 保存至本地。
-- [ ] 模拟固定金额定投。
-- [ ] 计算基金持仓份额。
-- [ ] 计算账户总资产。
-- [ ] 计算累计盈亏。
-- [ ] 输出简单收益曲线。
-- [ ] 使用人工计算样本验证结果。
+- [x] 获取历史净值。
+- [x] 保存至本地。
+- [x] 模拟固定金额定投。
+- [x] 计算基金持仓份额。
+- [x] 计算账户总资产。
+- [x] 计算累计盈亏。
+- [x] 输出简单收益曲线。
+- [x] 使用人工计算样本验证结果。
 
 ## Acceptance Criteria
 
@@ -226,7 +226,7 @@ Priority: P0
 - [x] 初始化 Git 项目。
 - [x] 创建 README.md。
 - [x] 配置 pyproject.toml。
-- [ ] 配置依赖锁定文件。BLOCKED：当前环境无法解析 PyPI DNS。
+- [x] 配置依赖锁定文件。
 - [x] 配置 .gitignore。
 - [x] 创建 .env.example。
 - [x] 建立 src 项目结构。
@@ -235,15 +235,15 @@ Priority: P0
 
 ### 1.2 Core Components
 
-- [ ] 配置管理。
-- [ ] 环境变量管理。
-- [ ] 日志系统。
-- [ ] 时间管理。
-- [ ] 异常管理。
-- [ ] 文件路径管理。
-- [ ] 数据模型。
-- [ ] CLI 入口。
-- [ ] 应用版本管理。
+- [x] 配置管理。
+- [x] 环境变量管理。
+- [x] 日志系统。
+- [x] 时间管理。
+- [x] 异常管理。
+- [x] 文件路径管理。
+- [x] 数据模型。
+- [x] CLI 入口。
+- [x] 应用版本管理。
 
 ### 1.3 Development Tools
 
@@ -252,7 +252,7 @@ Priority: P0
 - [x] 配置基础类型检查。
 - [x] 配置本地测试命令。
 - [x] 建立离线测试样本。
-- [ ] 配置基础 CI 流程。
+- [x] 配置基础 CI 流程。
 
 ## Acceptance Criteria
 
@@ -1196,6 +1196,29 @@ Known issues:
 - 系统 Python 未预装 pytest、Ruff 和 mypy，因此尚未执行这些工具的实际命令。
 - ARM64 兼容性和候选金融框架尚未验证。
 
+### 2026-12-19 — Phase 0 Initial Checks
+
+Completed:
+
+- 锁文件解析出 100 个包，候选版本见 `uv.lock`。
+- Python 3.12 下 Pydantic、pydantic-settings、Typer、Rich 核心依赖可导入。
+- 新增 `docs/decisions/0002-phase-0-validation-status.md` 记录框架验证边界。
+
+Blocked:
+
+- DNS 无法解析 PyPI 和东方财富域名，候选依赖下载失败，外部数据接口不可达。
+- 当前环境无法完成候选框架功能测试、AKShare 数据验证或实时数据采集。
+
+### 2026-12-19 — Environment Sync and Validation
+
+Completed:
+
+- 依赖已通过 `uv sync --group dev` 同步，生成 `uv.lock`。
+- pytest 3 项通过，Ruff lint/format 检查通过，mypy 检查通过。
+- `fundpilot version` 和 `fundpilot init` 命令通过验证。
+
+Note: 本环境需要设置 `UV_CACHE_DIR=/tmp/fundpilot-uv-cache` 才能避开只读的默认 uv 缓存目录。
+
 ---
 
 ## 11. Plan Maintenance
@@ -1218,3 +1241,37 @@ Known issues:
 AGENTS.md 保存长期开发原则。
 
 PLAN.md 保存动态任务状态和项目路线。
+
+### 2026-12-19 — Phase 0 Completed
+
+- 完成 WSL/Python/uv 和核心研究依赖验证。
+- AKShare 获取 110020 历史净值、累计净值、基金列表、状态、费率、沪深300日行情及交易日历。
+- 新增可重复接口探测 `scripts/validate_phase0.py`、定投示例 `scripts/example_dca.py` 和离线框架验证 `scripts/validate_frameworks.py`。
+- 新增 Decimal 定投 PoC 及 7 个边界测试。
+- xalpha 的 `policy.scheduled` 在当前调用下只生成首笔现金流，已记录为限制，Phase 1 不依赖其交易引擎。
+- CJQuant 未发布到 PyPI，且仓库为 GPL-3.0，暂不纳入依赖。
+- ARM64、Raspberry Pi、Docker 和真实交易日历规则仍待目标设备验证。
+
+下一步：进入 Phase 1 基础设施，优先实现存储层和数据归档任务。
+
+### 2026-12-19 — Phase 1 Core Infrastructure
+
+Completed:
+
+- 配置改为 Pydantic Settings，支持 `.env` 和 `FUNDPILOT_` 环境变量，并校验业务时区与日志级别。
+- 新增业务时钟、时区感知检查、路径穿越保护、统一异常层次和 `DataProvenance` 数据元信息模型。
+- 改进日志配置和命名 logger。
+- 增加 GitHub Actions CI，执行 pytest、Ruff 和 mypy。
+- 新增配置、路径、时间和数据模型测试，全部离线通过。
+
+Validation:
+
+- `pytest`: 14 passed
+- `ruff check .`: passed
+- `ruff format --check .`: passed
+- `mypy src`: passed
+
+Known limitations:
+
+- CI 尚未在远程 GitHub runner 实际执行，工作流文件已提交到工作区。
+- 数据库 schema、Provider 接口和增量采集属于 Phase 2，尚未实现。

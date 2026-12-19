@@ -1,0 +1,35 @@
+# 0002 Phase 0 技术验证状态
+
+日期：2026-12-19
+
+## 环境
+
+- 当前开发容器为 Linux x86_64，uv 锁文件解析环境使用 Python 3.12。
+- Python 核心依赖可导入。
+- PyPI 和东方财富站点 DNS 在本次验证期间不可用。
+
+## 框架状态
+
+uv.lock 已解析候选版本，但这不代表框架已安装或功能通过验证。
+
+| Framework | 锁定版本 | 安装/功能验证 | 结论 |
+| --- | --- | --- | --- |
+| AKShare | 1.20.82 | 未安装，网络下载受阻，数据接口未测试 | 待验证 |
+| xalpha | 0.13.0 | 未安装，核心回测未测试 | 待验证 |
+| DuckDB | 2.0.1 | 未安装，SQL/持久化测试未测试 | 待验证 |
+| PyArrow | 26.0.1 | 未安装，Parquet读写未测试 | 待验证 |
+| QuantStats | 0.0.86 | 未安装，指标计算未测试 | 待验证 |
+| PyPortfolioOpt | 1.6.0 | 未安装，优化功能未测试 | 待验证 |
+
+## 风险和下一步
+
+- 所有版本目前仅为解析结果，尚未评估 Python 3.11+ 兼容范围和 ARM64 wheel 可用性。
+- PyPortfolioOpt 引入 cvxpy、osqp 等额外依赖，资源占用和 ARM64 安装能力需要单独评估。
+- 网络恢复后，执行 `uv sync --all-extras --group dev`，逐个运行导入及最小功能测试，再执行 AKShare 公开接口测试。
+- 本次并未调用外部金融接口，也未发送任何用户财务数据。
+
+## 2026-12-19 后续验证结果
+
+网络恢复后完成了候选依赖安装和最小功能测试。AKShare、DuckDB、PyArrow、QuantStats、PyPortfolioOpt 均通过导入及核心 smoke test。AKShare 的基金和指数接口已取得真实响应，详见 `docs/data/provider-evaluation.md`。xalpha 0.13.0 可导入，但 `policy.scheduled` 的当前调用只返回首个现金流，因此仅保留为参考，FundPilot 将实现可测试的自有交易模拟层。CJQuant 未发布至 PyPI，仓库声明 GPL-3.0，未纳入项目依赖。
+
+ARM64 和 Raspberry Pi 5 尚未在目标设备实测。接口探测中的分红空表、东方财富限流及分钟行情失败均保留在本地 `data/raw/phase0` 的验证记录中，不能视为数据为零或接口永久不可用。

@@ -7,6 +7,7 @@ from fundpilot.core.config import Settings
 from fundpilot.core.logging import configure_logging
 from fundpilot.core.paths import ensure_data_directories
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="FundPilot 基金量化研究平台")
     parser.add_argument("command", choices=("version", "init"))

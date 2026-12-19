@@ -5,9 +5,9 @@
 | Item | Current Status |
 | --- | --- |
 | Project | FundPilot |
-| Version | 0.0.0 |
+| Version | 0.0.1 |
 | Created | 2026-12-19 |
-| Current Phase | Phase 1 (Phase 0 completed) |
+| Current Phase | Phase 2 (Phase 0-1 completed) |
 | Project Status | In Development |
 | Target Platform | Raspberry Pi 5 8GB |
 | Development Platform | WSL2 Ubuntu |
@@ -94,7 +94,7 @@ P3：长期研究方向，暂时不纳入主要开发路径。
 | Phase | Milestone | Priority | Status |
 | --- | --- | --- | --- |
 | 0 | 技术及可行性验证 | P0 | Completed |
-| 1 | 项目基础设施 | P0 | Pending |
+| 1 | 项目基础设施 | P0 | Completed |
 | 2 | 金融数据平台 | P0 | Pending |
 | 3 | 基金交易模拟引擎 | P0 | Pending |
 | 4 | 量化策略与回测 | P0 | Pending |
@@ -1275,3 +1275,33 @@ Known limitations:
 
 - CI 尚未在远程 GitHub runner 实际执行，工作流文件已提交到工作区。
 - 数据库 schema、Provider 接口和增量采集属于 Phase 2，尚未实现。
+
+### 2026-12-19 — Phase 1 Completed
+
+Completed:
+
+- 完成配置、环境变量、日志、时间、异常、路径、数据模型、CLI 和版本管理。
+- 新增 `ApplicationContext`，统一初始化配置、日志、数据目录和存储资源。
+- 新增 SQLite 基础存储，支持 WAL、外键约束、健康检查、事务提交和回滚。
+- CLI 支持 `version`、`init`、`config` 和 `doctor`。
+- 新增 GitHub Actions 基础 CI。
+- README 已补充安装后的 CLI 和验证命令。
+
+Validation:
+
+- `pytest`: 17 passed
+- `ruff check .`: passed
+- `ruff format --check .`: passed
+- `mypy src`: passed
+- `fundpilot config`: passed
+- `fundpilot doctor`: passed
+
+Known limitations:
+
+- CI 尚未在远程 GitHub runner 实际执行。
+- SQLite 和依赖尚未在 Raspberry Pi ARM64 实机验证。
+- 业务金融数据表留待 Phase 2 设计。
+
+Next Action:
+
+进入 Phase 2，设计数据字典和统一 DataProvider 接口。

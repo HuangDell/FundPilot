@@ -27,3 +27,23 @@ uv sync --group dev --extra research
 ```
 
 默认不启用真实交易、支付宝自动化或外部 AI 服务。核心代码和测试应保持离线可运行。
+
+## CLI
+
+```bash
+uv run fundpilot version
+uv run fundpilot init
+uv run fundpilot config
+uv run fundpilot doctor
+```
+
+`config` 输出经过校验的非敏感配置。`doctor` 创建本地数据目录和 SQLite 数据库，并执行健康检查。
+
+## 开发验证
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src
+```

@@ -7,7 +7,7 @@
 | Project | FundPilot |
 | Version | 0.0.1 |
 | Created | 2026-12-19 |
-| Current Phase | Phase 2 (Phase 0-1 completed) |
+| Current Phase | Phase 3 implementation completed; Phase 2 integration pending |
 | Project Status | In Development |
 | Target Platform | Raspberry Pi 5 8GB |
 | Development Platform | WSL2 Ubuntu |
@@ -96,7 +96,7 @@ P3：长期研究方向，暂时不纳入主要开发路径。
 | 0 | 技术及可行性验证 | P0 | Completed |
 | 1 | 项目基础设施 | P0 | Completed |
 | 2 | 金融数据平台 | P0 | Pending |
-| 3 | 基金交易模拟引擎 | P0 | Pending |
+| 3 | 基金交易模拟引擎 | P0 | Completed (offline synthetic validation) |
 | 4 | 量化策略与回测 | P0 | Pending |
 | 5 | 持续模拟投资 | P0 | Pending |
 | 6 | 数据可视化及管理界面 | P1 | Pending |
@@ -441,15 +441,15 @@ Priority: P1
 
 Priority: P0
 
-- [ ] 创建模拟账户。
-- [ ] 实现现金余额。
-- [ ] 实现冻结资金。
-- [ ] 实现在途资金。
-- [ ] 实现基金持仓。
-- [ ] 实现申购批次。
-- [ ] 实现持仓成本。
-- [ ] 实现账户总资产。
-- [ ] 实现账户每日快照。
+- [x] 创建模拟账户。
+- [x] 实现现金余额。
+- [x] 实现冻结资金。
+- [x] 实现在途资金。
+- [x] 实现基金持仓。
+- [x] 实现申购批次。
+- [x] 实现持仓成本。
+- [x] 实现账户总资产。
+- [x] 实现账户每日快照。
 
 ## 3.2 Order Lifecycle
 
@@ -469,44 +469,44 @@ Priority: P0
 
 实现：
 
-- [ ] 申购订单。
-- [ ] 赎回订单。
-- [ ] 订单取消。
-- [ ] 净值匹配。
-- [ ] 交易确认。
-- [ ] 资金到账。
-- [ ] 非交易日处理。
-- [ ] 交易限制检查。
-- [ ] 订单幂等处理。
-- [ ] 异常恢复。
+- [x] 申购订单。
+- [x] 赎回订单。
+- [x] 订单取消。
+- [x] 净值匹配。
+- [x] 交易确认。
+- [x] 资金到账。
+- [x] 非交易日处理。
+- [x] 交易限制检查。
+- [x] 订单幂等处理。
+- [x] 异常恢复。
 
 ## 3.3 Fee Engine
 
 Priority: P0
 
-- [ ] 前端申购费。
-- [ ] 申购费折扣。
-- [ ] 按持有期限计算赎回费。
-- [ ] 分批申购与赎回。
-- [ ] A类和C类份额差异。
-- [ ] 固定费用与比例费用。
-- [ ] 分红处理。
-- [ ] 红利再投资。
+- [x] 前端申购费。
+- [x] 申购费折扣。
+- [x] 按持有期限计算赎回费。
+- [x] 分批申购与赎回。
+- [x] A类和C类份额差异。
+- [x] 固定费用与比例费用。
+- [x] 分红处理。
+- [x] 红利再投资。
 
 ## 3.4 Mandatory Test Cases
 
-- [ ] 周五截止时间后提交申购。
-- [ ] 节假日前提交申购。
-- [ ] 基金净值延迟公布。
-- [ ] 多次申购后部分赎回。
-- [ ] 不同持有期限的份额同时赎回。
-- [ ] 申购资金不足。
-- [ ] 赎回份额不足。
-- [ ] 基金暂停申购。
-- [ ] 资金尚未到账时再次申购。
-- [ ] 发生现金分红。
-- [ ] 重复执行同一个订单。
-- [ ] 处理历史费率变更。
+- [x] 周五截止时间后提交申购。
+- [x] 节假日前提交申购。
+- [x] 基金净值延迟公布。
+- [x] 多次申购后部分赎回。
+- [x] 不同持有期限的份额同时赎回。
+- [x] 申购资金不足。
+- [x] 赎回份额不足。
+- [x] 基金暂停申购。
+- [x] 资金尚未到账时再次申购。
+- [x] 发生现金分红。
+- [x] 重复执行同一个订单。
+- [x] 处理历史费率变更。
 
 ## Acceptance Criteria
 
@@ -1132,6 +1132,14 @@ MVP 不强制依赖：
 
 ## 9. Current Sprint
 
+### Phase 3 — Fund Simulation Engine
+
+状态为已完成离线 synthetic 验证。
+
+用户指定先完成 Phase 3，核心交易逻辑、持久化和恢复已实现。Phase 2 的实际数据平台仍未完成，后续先对接真实日历、产品规则和单位净值，再进入 Phase 4。
+
+以下 Sprint 0 记录保留为历史计划，实际结果参见后续开发日志。
+
 ### Sprint 0 — Validate Before Building
 
 Status: Pending
@@ -1305,3 +1313,38 @@ Known limitations:
 Next Action:
 
 进入 Phase 2，设计数据字典和统一 DataProvider 接口。
+
+
+### 2026-12-19 — Phase 3 Fund Simulation Engine
+
+#### 已完成工作
+
+- 按用户指示完成 Phase 3，保留 Phase 2 尚未落地的状态，不将其标记为完成。
+- 新增 simulation 模块，包含独立账户、可用现金、冻结资金、在途资金、分批持仓成本和每日资产快照。
+- 实现申购赎回状态流转、截止时间及产品开放日、最低交易限制、日申购限额、暂停申赎、撤单和明确失败处理。
+- 实现外扣法申购费用、渠道折扣、金额费率档位、固定费用、持有期赎回费用、FIFO/LIFO、不同份额类别及历史规则版本固定。
+- 实现现金分红、分红应收款和无额外申购费的红利再投资。
+- 使用 SQLite 原子事务和完整状态日志实现订单幂等、时序检查、历史重放、故障回滚和重启恢复。
+- 修复 SQLiteStore 在非数据库异常及中断时未立即回滚的问题。
+- 添加 synthetic 离线完整流程示例、使用说明和技术决策 0004。
+
+#### 测试与验证
+
+- Python 3.12.16 / Linux x86_64 环境，全量 pytest 为 80 passed，其中新增 63 项测试。
+- simulation 模块语句覆盖率为 94%，费用模块语句覆盖率为 100%。
+- `ruff check .`、`ruff format --check .`、`mypy src` 和 `git diff --check` 全部通过。
+- 完整示例执行成功，重复执行同一数据库结果一致，重放状态与当前账户一致。
+- SQLite 故障注入、进程提交前退出、KeyboardInterrupt、双连接并发及申赎阶段重启恢复均通过。
+- 复现命令使用已同步的隔离环境，依次执行 `UV_CACHE_DIR=/tmp/fundpilot-uv-cache uv run --no-sync pytest --cov=fundpilot.simulation`、`uv run --no-sync ruff check .`、`uv run --no-sync ruff format --check .`、`uv run --no-sync mypy src`。当前环境执行所有 uv 命令时均设置 `UV_CACHE_DIR=/tmp/fundpilot-uv-cache`。
+
+#### 已知限制
+
+- Phase 2 的 Provider、真实产品规则和开放日采集尚未实现，当前通过显式输入契约运行。
+- 业务验收使用 synthetic 样本，不代表实际投资收益或真实渠道一致性已验证。
+- 拆分合并、基金转换、后端申购费、货币基金收益结转及额外出入金不在本阶段实现范围内。
+- 完整状态日志随历史增长，需要在长期运行或大规模回测前评估资源成本。
+- 尚未在 Raspberry Pi ARM64 或远程 GitHub CI runner 实际验证。
+
+#### 下一阶段
+
+先完成 Phase 2 数据平台与模拟引擎的对接，再推进 Phase 4 策略与回测。

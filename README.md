@@ -47,3 +47,17 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
 ```
+
+
+## Phase 3 基金交易模拟
+
+已提供独立模拟账户、申购赎回状态机、批次费用、冻结及在途资金、现金分红、
+红利再投资、每日快照与持久化重放。运行离线 synthetic 完整流程示例。
+
+```bash
+uv run python scripts/example_simulation.py
+```
+
+默认只写临时数据库，示例输出均为模拟结果。接口与限制见
+[模拟引擎说明](docs/simulation/phase3.md)。Phase 2 数据平台尚未对接，
+Raspberry Pi ARM64 实机仍待验证。

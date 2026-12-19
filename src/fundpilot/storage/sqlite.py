@@ -68,6 +68,9 @@ class SQLiteStore:
         except sqlite3.Error as exc:
             connection.rollback()
             raise StorageError("database transaction failed") from exc
+        except BaseException:
+            connection.rollback()
+            raise
 
     def execute(self, sql: str, parameters: Sequence[object] = ()) -> sqlite3.Cursor:
         """执行单条 SQL，并由调用者决定提交时机。"""

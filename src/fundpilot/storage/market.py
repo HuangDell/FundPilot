@@ -101,6 +101,30 @@ class MarketRepository:
                 selected[observation.day] = observation
         return [selected[day] for day in sorted(selected)]
 
+    def history(
+        self,
+        dataset: Dataset,
+        symbol: str,
+        start: date,
+        end: date,
+        *,
+        as_of: datetime,
+        source: str | None = None,
+    ) -> list[Observation]:
+        """读取范围内全部已保存版本，供回放按各自可用时间选择。"""
+        if dataset not in DATASETS:
+            raise ValueError("unknown dataset")
+        if start > end:
+            raise ValueError("start must not exceed end")
+        rows = self.store.execute(
+            f"""SELECT payload FROM {dataset}
+            WHERE symbol = ? AND day >= ? AND day <= ? AND available_at <= ?
+            AND (? IS NULL OR source = ?)
+            ORDER BY available_at, day, source, version""",
+            (symbol, str(start), str(end), timestamp(as_of), source, source),
+        ).fetchall()
+        return [Observation.model_validate_json(row[0]) for row in rows]
+
     def finish(
         self,
         job: str,

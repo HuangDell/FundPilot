@@ -297,9 +297,11 @@ class SimulationEngine:
         return self._release(account_id, order_id, at, Status.FAILED, reason)
 
     @staticmethod
-    def _nav(
+    def select_nav(
         account: Account, records: Sequence[NAV], code: str, day: date, at: datetime
     ) -> NAV | None:
+        """按时点选择产品净值，拒绝来源冲突并排除估算值。"""
+        require_aware(at)
         eligible = [
             n
             for n in records
@@ -332,7 +334,7 @@ class SimulationEngine:
                 raise SimulationError("cannot advance an account in the past")
             for order in account.orders.values():
                 if order.status == Status.PENDING_NAV:
-                    nav = self._nav(account, navs, order.fund_code, order.trade_day, at)
+                    nav = self.select_nav(account, navs, order.fund_code, order.trade_day, at)
                     if nav is None:
                         continue
                     order.nav = nav.model_copy(deep=True)
@@ -482,7 +484,7 @@ class SimulationEngine:
         if dividend.mode == "cash":
             account.available_cash += dividend.amount
         else:
-            nav = self._nav(account, navs, dividend.fund_code, dividend.reinvest_day, at)
+            nav = self.select_nav(account, navs, dividend.fund_code, dividend.reinvest_day, at)
             if nav is None:
                 return
             shares = (dividend.amount / nav.value).quantize(
@@ -525,7 +527,7 @@ class SimulationEngine:
             ):
                 if code not in expected_nav_days:
                     raise SimulationError("missing explicit valuation date")
-                nav = self._nav(account, navs, code, expected_nav_days[code], at)
+                nav = self.select_nav(account, navs, code, expected_nav_days[code], at)
                 if nav is None:
                     raise SimulationError("required valuation NAV unavailable")
                 lots = [lot for lot in account.lots.values() if lot.fund_code == code]

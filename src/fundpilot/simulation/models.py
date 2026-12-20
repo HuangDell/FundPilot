@@ -130,7 +130,7 @@ class NAV(Model):
     fund_code: FundCode
     day: date
     value: Positive
-    published_at: datetime
+    published_at: datetime | None = None
     fetched_at: datetime
     available_at: datetime
     source: Identifier
@@ -142,9 +142,14 @@ class NAV(Model):
     def validate_availability(self) -> "NAV":
         from zoneinfo import ZoneInfo
 
-        if self.available_at < max(self.published_at, self.fetched_at):
+        if self.fetched_at.astimezone(ZoneInfo("Asia/Shanghai")).date() < self.day:
+            raise ValueError("NAV cannot be fetched before its business date")
+        if self.available_at < max(self.published_at or self.fetched_at, self.fetched_at):
             raise ValueError("NAV cannot be available before publication or fetching")
-        if self.published_at.astimezone(ZoneInfo("Asia/Shanghai")).date() < self.day:
+        if (
+            self.published_at
+            and self.published_at.astimezone(ZoneInfo("Asia/Shanghai")).date() < self.day
+        ):
             raise ValueError("NAV cannot be published before its business date")
         return self
 

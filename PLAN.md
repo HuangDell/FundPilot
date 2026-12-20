@@ -7,7 +7,7 @@
 | Project | FundPilot |
 | Version | 0.0.1 |
 | Created | 2026-12-19 |
-| Current Phase | Phase 3 implementation completed; Phase 2 integration pending |
+| Current Phase | Phase 4 fund replay integrated; broader Phase 2 data and Phase 4 research pending |
 | Project Status | In Development |
 | Target Platform | Raspberry Pi 5 8GB |
 | Development Platform | WSL2 Ubuntu |
@@ -567,7 +567,7 @@ Priority: P0
 - [x] 支持多个策略。
 - [x] 支持多个基金。
 - [x] 支持交易费用。
-- [ ] 支持申购及赎回延迟（待与 Phase 3 真实产品规则接通）。
+- [x] 支持申购及赎回延迟（FundBacktestEngine 复用 Phase 3，synthetic 离线验证）。
 - [x] 支持历史账户快照。
 - [x] 支持基准策略。
 - [ ] 支持参数搜索。
@@ -1439,3 +1439,34 @@ Known limitations:
 
 - 公开响应没有可靠提供确认天数、到账天数和截止时间，当前必须显式传入并记录为假设。
 - 当前规则是抓取时点的快照，历史费率和历史申赎状态尚未版本化。
+
+
+### 2026-12-20 — Phase 4 场外基金回放与交易模拟引擎对接
+
+#### 已完成工作
+
+- 按用户确认继续自研交易引擎路线，新增 `FundBacktestEngine`，统一调用已有订单、日历、冻结、费用和确认到账逻辑。
+- 新增每日处理时点、显式估值日期、纯结算时点和完整结果导出契约。保留拒绝及期末未完成订单，不强制平仓。
+- 新增 `MarketRepository.history` 及 NAV 加载器，保存并回放各修订的原始可用时间，成交净值匹配后固定版本。
+- NAV 允许未知发布时间为空，保留获取时间及可用时间检查，不伪造历史发布时间。
+- 新增 synthetic 完整示例、接口使用文档和技术决策 0006。
+
+#### 验证结果
+
+- 全量离线 `pytest` 为 146 passed，新增 21 项回放及数据对接测试。
+- `ruff check .`、`ruff format --check .`、`mypy src` 全部通过。
+- 场外基金回放适配器语句覆盖率为 100%。
+- `scripts/example_fund_backtest.py` 执行成功，输出可解析 JSON，全部使用 synthetic 数据。
+- `git diff --check` 通过。
+
+#### 已知限制
+
+- 新适配器仅支持初始资金、按金额申购及按份额赎回。外部新增资金、按金额赎回和固定权重再平衡资金计划尚未接入。
+- 每个上海业务日期仅一个处理时点，订单确认和到账状态变化记录在该处理时点，不宣称已经实现盘中逐事件调度。
+- 不自动调度分红拆分，不输出统一绩效指标和基准比较，不自动持久化实验。
+- 已有真实历史净值缺少当时发布时间，当前规则仅为抓取快照，不能据此声称真实历史回测已经完成验证。
+- 未进行 Raspberry Pi ARM64 实机及真实渠道端到端验证。
+
+#### 下一步
+
+实现统一回放报告与实验结果持久化，并补齐再平衡资金计划及外部现金流对接。继续积累实际可用时间和历史产品规则，保留 Phase 2 未完成项。

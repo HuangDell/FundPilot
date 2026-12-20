@@ -62,3 +62,14 @@ uv run python scripts/example_simulation.py
 [模拟引擎说明](docs/simulation/phase3.md)。Phase 2 已提供基金净值、指数日线和交易日历的离线可测采集链路，实际采集命令为
 `uv run fundpilot collect --universe configs/universe.json`。盘中数据及 Raspberry Pi ARM64 实机仍待验证，详见
 [Phase 2 数据平台说明](docs/data/phase2-data-platform.md)。
+
+## 场外基金历史回放
+
+运行策略与交易引擎对接的离线 synthetic 示例。
+
+```bash
+uv run python scripts/example_fund_backtest.py
+```
+
+支持未知价申赎、冻结资金、批次费用和确认到账延迟。当前仅支持初始资金、
+申购金额及赎回份额，详见 [回放说明](docs/strategies/fund-backtesting.md)。

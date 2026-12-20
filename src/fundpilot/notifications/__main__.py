@@ -38,7 +38,7 @@ def main() -> None:
             secrets = config.secrets()
             inbox = Inbox(config.database, secrets.bind_code.get_secret_value(), config.inbox_limit)
             logging.info("飞书消息服务启动，群聊与私聊共用只读命令")
-            connect(secrets, inbox, ReadOnlyCommands(daily))
+            connect(secrets, inbox, ReadOnlyCommands(daily), config.daily_chat_id)
     except KeyboardInterrupt:
         logging.info("飞书消息服务停止")
     except Exception as error:

@@ -3,5 +3,6 @@
   "data_dir": "/mnt/ssd/repo/FundPilot/data",
   "daily_config": "/mnt/ssd/repo/FundPilot/configs/daily.json",
   "credentials_file": "/mnt/ssd/repo/FundPilot/data/processed/feishu/credentials.env",
+  "daily_chat_id": null,
   "inbox_limit": 100
 }

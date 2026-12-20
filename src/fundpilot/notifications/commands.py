@@ -34,6 +34,34 @@ def clean_text(text: str, mention_keys: tuple[str, ...]) -> str:
     return " ".join(text.split())
 
 
+def format_daily_report(report: PaperDayReport) -> str:
+    """统一展示已保存日报，查询与主动发送采用相同模拟标识。"""
+    snapshot = report.snapshot
+    if snapshot is None:
+        raise ValueError("snapshot unavailable")
+    lines = [
+        "FundPilot 模拟账户日报",
+        f"报告业务日 {report.day}",
+        f"账户快照时间 {report.at.isoformat()}",
+        f"行情数据类型 {report.data_mode}",
+        f"总资产 {snapshot.total_assets} CNY",
+        f"可用现金 {snapshot.available_cash} CNY",
+        f"冻结现金 {snapshot.frozen_cash} CNY",
+        f"在途资金 {snapshot.unsettled_cash} CNY",
+        f"累计模拟盈亏 {snapshot.profit} CNY",
+        f"本日信号数 {len(report.signals)}",
+    ]
+    for position in snapshot.positions:
+        lines.append(
+            f"基金 {position.fund_code}，份额 {position.shares}，净值日 {position.nav.day}"
+        )
+    if not snapshot.positions:
+        lines.append("当前无已确认基金持仓。")
+    lines.append("这是已保存的模拟结果，与支付宝实际账户无关。")
+    lines.append("报告可能早于今天，请核对上述业务日。")
+    return "\n".join(lines)
+
+
 class ReadOnlyCommands:
     """读取已有报告与数据库，数据缺失或过期时显式提示。"""
 
@@ -70,31 +98,7 @@ class ReadOnlyCommands:
                 )
             if text in {"日报", "最新日报", "持仓", "模拟持仓"}:
                 report = self._report()
-                snapshot = report.snapshot
-                if snapshot is None:
-                    raise ValueError("snapshot unavailable")
-                lines = [
-                    "FundPilot 模拟账户日报",
-                    f"报告业务日 {report.day}",
-                    f"账户快照时间 {report.at.isoformat()}",
-                    f"行情数据类型 {report.data_mode}",
-                    f"总资产 {snapshot.total_assets} CNY",
-                    f"可用现金 {snapshot.available_cash} CNY",
-                    f"冻结现金 {snapshot.frozen_cash} CNY",
-                    f"在途资金 {snapshot.unsettled_cash} CNY",
-                    f"累计模拟盈亏 {snapshot.profit} CNY",
-                    f"本日信号数 {len(report.signals)}",
-                ]
-                for position in snapshot.positions:
-                    lines.append(
-                        f"基金 {position.fund_code}，份额 {position.shares}，"
-                        f"净值日 {position.nav.day}"
-                    )
-                if not snapshot.positions:
-                    lines.append("当前无已确认基金持仓。")
-                lines.append("这是已保存的模拟结果，与支付宝实际账户无关。")
-                lines.append("报告可能早于今天，请核对上述业务日。")
-                return "\n".join(lines)
+                return format_daily_report(report)
             match = re.fullmatch(r"(?:基金|查询基金)\s*([0-9]{6})", text)
             if match:
                 return self._fund(match[1])

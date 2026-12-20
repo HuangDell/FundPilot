@@ -25,6 +25,7 @@ class FeishuConfig(BaseModel):
     data_dir: Path
     daily_config: Path
     credentials_file: Path
+    daily_chat_id: str | None = Field(default=None, pattern=r"^oc_[A-Za-z0-9]+$")
     inbox_limit: int = Field(default=100, ge=1, le=1000)
 
     @model_validator(mode="after")

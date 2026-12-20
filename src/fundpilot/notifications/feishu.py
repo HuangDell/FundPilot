@@ -9,6 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from fundpilot.notifications.commands import ReadOnlyCommands, clean_text
 from fundpilot.notifications.config import FeishuSecrets
+from fundpilot.notifications.daily import DailyPublisher
 from fundpilot.notifications.inbox import Inbox, IncomingMessage
 
 LOGGER = logging.getLogger(__name__)
@@ -66,10 +67,16 @@ def run_worker(
     commands: ReadOnlyCommands,
     reply: Callable[[str, str], None],
     stop: threading.Event,
+    publish: Callable[[], None] | None = None,
 ) -> None:
     """单 worker 有界重试，回调不执行网络操作。"""
     while not stop.is_set():
         try:
+            if publish is not None:
+                try:
+                    publish()
+                except Exception:
+                    LOGGER.warning("飞书日报检查失败，等待下次检查")
             row = inbox.take()
             if row is None:
                 stop.wait(0.5)
@@ -94,10 +101,17 @@ def run_worker(
             stop.wait(5)
 
 
-def connect(secrets: FeishuSecrets, inbox: Inbox, commands: ReadOnlyCommands) -> None:
+def connect(
+    secrets: FeishuSecrets,
+    inbox: Inbox,
+    commands: ReadOnlyCommands,
+    daily_chat_id: str | None = None,
+) -> None:
     """启动官方长连接，群聊和私聊使用相同命令。"""
     import lark_oapi as lark  # type: ignore[import-untyped]
     from lark_oapi.api.im.v1 import (  # type: ignore[import-untyped]
+        CreateMessageRequest,
+        CreateMessageRequestBody,
         ReplyMessageRequest,
         ReplyMessageRequestBody,
     )
@@ -132,6 +146,25 @@ def connect(secrets: FeishuSecrets, inbox: Inbox, commands: ReadOnlyCommands) ->
             LOGGER.warning("飞书回复接口错误，code=%s", response.code)
             raise RuntimeError("message reply rejected")
 
+    def send(chat_id: str, text: str, key: str) -> None:
+        request = (
+            CreateMessageRequest.builder()
+            .receive_id_type("chat_id")
+            .request_body(
+                CreateMessageRequestBody.builder()
+                .receive_id(chat_id)
+                .msg_type("text")
+                .content(json.dumps({"text": text}, ensure_ascii=False))
+                .uuid(key)
+                .build()
+            )
+            .build()
+        )
+        response = client.im.v1.message.create(request)
+        if not response.success():
+            LOGGER.warning("飞书日报接口错误，code=%s", response.code)
+            raise RuntimeError("daily message rejected")
+
     def receive(event: Any) -> None:
         data = json.loads(lark.JSON.marshal(event))
         message = parse_message(data, secrets.app_id, secrets.bot_open_id)
@@ -145,8 +178,12 @@ def connect(secrets: FeishuSecrets, inbox: Inbox, commands: ReadOnlyCommands) ->
         .build()
     )
     stop = threading.Event()
+    publish = DailyPublisher(inbox, commands.config, daily_chat_id, send) if daily_chat_id else None
     worker = threading.Thread(
-        target=run_worker, args=(inbox, commands, reply, stop), name="feishu-worker", daemon=True
+        target=run_worker,
+        args=(inbox, commands, reply, stop, publish),
+        name="feishu-worker",
+        daemon=True,
     )
     worker.start()
     try:

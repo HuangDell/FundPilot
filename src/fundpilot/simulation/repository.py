@@ -170,10 +170,14 @@ class SimulationRepository:
 
     def create(self, account: Account) -> Account:
         """幂等创建账户，重复标识必须具有相同初始化参数。"""
-        if self.store.connection.in_transaction:
+        if self.store.connection.in_transaction and not self._atomic:
             raise SimulationError("nested simulation transaction is unsupported")
-        with self.store.transaction() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        transaction = (
+            nullcontext(self.store.connection) if self._atomic else self.store.transaction()
+        )
+        with transaction as connection:
+            if not self._atomic:
+                connection.execute("BEGIN IMMEDIATE")
             exists = connection.execute(
                 "SELECT 1 FROM simulation_accounts WHERE account_id=?", (account.account_id,)
             ).fetchone()

@@ -2,7 +2,7 @@
 
 ## 部署路线
 
-2026-12-20 按用户偏好采用 Raspberry Pi 原生 Python 与 uv 虚拟环境。后续使用 systemd 管理服务及定时任务，Docker 保留为可选部署方式。当前尚未安装 FundPilot 的 systemd 单元或启动常驻任务。
+2026-12-20 按用户偏好采用 Raspberry Pi 原生 Python 与 uv 虚拟环境，使用 systemd 管理单账户日频服务及定时任务，Docker 保留为可选部署方式。`fundpilot-daily.timer` 已安装启用，任务间没有 FundPilot 常驻进程。实际连续运行观察刚开始。
 
 ## 本机目录
 
@@ -46,7 +46,7 @@ uv run --no-sync pytest --cov=fundpilot --cov-report=term-missing -q \
   -o cache_dir=/mnt/ssd/cache/fundpilot-pytest
 uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .
-uv run --no-sync mypy src scripts/run_paper_day.py
+uv run --no-sync mypy src scripts/run_paper_day.py scripts/render_daily_service.py
 uv lock --check --offline
 uv run --no-sync python scripts/validate_frameworks.py --skip-xalpha
 uv run --no-sync python scripts/validate_phase4_research.py
@@ -93,11 +93,41 @@ uv run --no-sync python scripts/validate_data_archive.py \
 
 本地日志与输出位于 `data/reports/validation/raspberry-pi/`，按项目规则不提交金融数据。原开发机的历史数据库和原始 CSV 未迁入，本次重新采集了验证数据。
 
+## 单账户自动任务部署
+
+当前使用 `configs/daily.json` 管理本机路径、资金、策略、产品假设和定时表达式。日常数据库为 `data/database/paper.sqlite3`，账户固定为 `paper`。首次初始化前核对这些参数，后续不能悄悄变更资金及策略条件。
+
+生成和安装单元的可复现命令如下。安装只涉及两份小型系统配置与 timer 开机链接，金融数据、应用日志和临时文件保持在 SSD。
+
+```bash
+.venv/bin/python scripts/render_daily_service.py --config configs/daily.json
+systemd-analyze verify data/processed/systemd/fundpilot-daily.service \
+  data/processed/systemd/fundpilot-daily.timer
+
+sudo install -m 0644 data/processed/systemd/fundpilot-daily.service \
+  /etc/systemd/system/fundpilot-daily.service
+sudo install -m 0644 data/processed/systemd/fundpilot-daily.timer \
+  /etc/systemd/system/fundpilot-daily.timer
+sudo systemctl daemon-reload
+sudo systemctl start fundpilot-daily.service
+sudo systemctl enable --now fundpilot-daily.timer
+```
+
+本轮已实际执行上述部署。服务以普通用户 `smile` 运行，默认每天上海时间 21:00 至 23:30 每半小时检查。修改 `on_calendar` 后重新生成、检查和安装单元，再执行 `sudo systemctl daemon-reload` 与 `sudo systemctl restart fundpilot-daily.timer`。
+
+验证覆盖实际公开数据冷启动、唯一账户初始化、受限 systemd 服务完整采集及正式服务同日重复运行。冷启动隔离验证约 9.93 秒，三类数据质量评分均为 100。2026-12-20 是非开放日，账户仅保存 1,000 CNY 模拟资金快照，没有新订单。
+
+正式 timer 已 enabled，首次计划触发为当日 21:00。另以临时两秒 timer 验证实际定时触发正式服务，19:33:18 启动并成功退出，已完成日的报告被复用，没有新增订单。临时 timer 和冷启动验证服务均已清理，当前只保留正式定时器。尚未验证整机重启和 7 天连续稳定运行。
+
+本轮新增 30 项离线测试，最终全量测试为 218 passed，7.06 秒，总覆盖率 89%。Ruff 检查和格式、mypy 48 个源文件、离线锁文件及 systemd 单元检查均通过。本地测试和运行证据位于 `data/reports/validation/daily-pipeline/`，冷启动实际数据证据位于 `data/database/daily-service-validation/reports/paper/`。
+
+状态与故障处理参见 [P5 单账户运行说明](../simulation/phase5-paper-trading.md)。
+
 ## 仍待完成
 
-- 实际产品规则复核、隔离实际数据账户和连续观察。
-- systemd 调度、采集完整性与每日运行联动、异常通知。
-- 自动备份、恢复演练、日志与报告保留、容量监控。
+- 实际渠道产品时序与费率复核、连续观察、整机重启测试。
+- 外部异常通知、长期日志与报告保留、容量告警。
+- 自动备份与恢复演练按用户要求暂缓。
 - 分钟行情、数据源授权核对、P4 既有研究待办。
 
 Docker 28.5.1 和 Compose v2.40.2 已做版本及守护进程检查，本轮未运行容器、拉取镜像或修改已有服务。其数据目录 `/var/lib/docker` 位于 SD 卡，本项目当前原生部署不依赖该目录。

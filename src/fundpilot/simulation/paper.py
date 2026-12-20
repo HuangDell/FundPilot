@@ -97,6 +97,15 @@ class DailyPaperRunner:
             self._write_report(report)
         return report
 
+    def completed_report(self, account_id: str, day: date) -> PaperDayReport | None:
+        """重取已完成日报并恢复 JSON 导出，调用方负责核验账户配置。"""
+        saved = self._saved(account_id, day)
+        if saved is None:
+            return None
+        report = PaperDayReport.model_validate_json(saved[1])
+        self._write_report(report)
+        return report
+
     def _run(
         self,
         account_id: str,
@@ -135,7 +144,9 @@ class DailyPaperRunner:
             "SELECT configuration FROM paper_account_strategies WHERE account_id=?", (account_id,)
         ).fetchone()
         if previous and previous[0] != configuration:
-            raise PaperRunConflict("account strategy configuration changed, use a separate account")
+            raise PaperRunConflict(
+                "account strategy configuration changed, explicit migration needed"
+            )
 
         decision_due = True
         if isinstance(daily_strategy, (BuyAndHoldStrategy, FixedDcaStrategy)):

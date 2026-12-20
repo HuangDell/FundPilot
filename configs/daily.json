@@ -1,0 +1,19 @@
+{
+  "storage_root": "/mnt/ssd",
+  "data_dir": "/mnt/ssd/repo/FundPilot/data",
+  "symbol": "110020",
+  "index_symbol": "sh000300",
+  "start": "2016-01-01",
+  "overlap_days": 14,
+  "initial_cash": "1000",
+  "strategy": "dca",
+  "amount": "100",
+  "interval": 5,
+  "confirmation_days": 1,
+  "settlement_days": 3,
+  "cutoff": "15:00:00",
+  "timeout": 45,
+  "rule_timeout": 120,
+  "min_free_mb": 256,
+  "on_calendar": "*-*-* 21..23:00,30:00 Asia/Shanghai"
+}

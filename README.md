@@ -76,12 +76,19 @@ uv run python scripts/example_fund_backtest.py
 
 ## Phase 5 每日模拟投资
 
-已提供持久化日频入口 `scripts/run_paper_day.py`，支持 Cash、Buy and Hold 和 Fixed DCA，
-具备独立账户、每日幂等、中断回滚和 JSON 日报。入口读取本地已公布净值及显式产品规则，
-所需数据缺失时暂停新信号。当前需逐次执行，自动调度和连续运行观察待完成。
-参数、准备步骤及限制见 [P5 运行说明](docs/simulation/phase5-paper-trading.md)。
+当前只运行一个持久化模拟账户，日频入口自动串联公开数据采集、质量检查、模拟交易与日报。
+具备每日幂等、中断回滚、暂停记录与导出恢复，缺少数据时暂停。systemd 定时器已启用，
+默认每天上海时间 21:00 至 23:30 每半小时检查，已完成日期不会重复生成交易。
+
+```bash
+.venv/bin/python -m fundpilot.scheduler --config configs/daily.json
+systemctl list-timers fundpilot-daily.timer --all
+```
+
+默认使用 1,000 CNY 模拟资金，每 5 个成功开放日投入 100 CNY，不连接真实账户。
+参数、状态和限制见 [P5 单账户运行说明](docs/simulation/phase5-paper-trading.md)。
 
 ## Raspberry Pi 原生部署
 
-当前采用 uv 虚拟环境，后续接入 systemd，Docker 为可选方案。树莓派上已通过 188 项离线测试及实际日频采集验证，尚未启动自动任务或完成连续运行验收。
+当前采用 uv 虚拟环境与 systemd，Docker 为可选方案。树莓派已通过单账户闭环离线测试、实际日频采集及 systemd 冷启动验证，自动任务已启用，连续运行验收尚未完成。备份恢复按当前要求暂缓。
 SSD 工具与缓存目录、安装和复现命令见 [原生运行说明](docs/deployment/raspberry-pi-native.md)。

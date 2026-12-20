@@ -203,6 +203,69 @@ Agent 可以自主完成以下工作：
 
 大规模回测和机器学习训练可以在开发电脑或其他授权计算设备上完成。
 
+### 3.5 本机 SSD 路径约定
+
+以下为 2026-12-20 树莓派部署实际使用的路径。当前只有一个使用者，工具、缓存和临时目录直接按用途划分，不额外增加用户名层级。换设备时应按实际挂载路径调整配置。
+
+| 路径 | 用途与管理方式 |
+| --- | --- |
+| `/mnt/ssd/repo/FundPilot` | 仓库实际路径，`~/repo/FundPilot` 当前解析到这里 |
+| `/mnt/ssd/repo/FundPilot/.venv` | 项目独立 Python 环境，依赖由 `pyproject.toml` 和 `uv.lock` 管理 |
+| `/mnt/ssd/tools/uv` | uv 安装目录，可执行文件位于 `bin/uv`，应保留工具安装，清理缓存时不可删除 |
+| `/mnt/ssd/cache` | 可再生成的工具缓存，按 `uv`、`pip`、`ruff`、`mypy`、`matplotlib`、`fundpilot-pytest` 子目录区分 |
+| `/mnt/ssd/tmp` | 安装、测试、示例和批量任务的短期工作文件，通过 `TMPDIR` 显式指定 |
+| `/mnt/ssd/repo/FundPilot/data` | 项目持久化数据与可追溯的验证输出，具体分类见下节 |
+
+每次安装、测试和批量任务前核对 SSD 挂载及目标路径所在文件系统。沙箱内可能把 `/mnt/ssd` 显示为只读，应结合当前执行环境判断，不能据此直接修改宿主机挂载。遇到权限限制应按工具要求申请相应权限，不能回退到 SD 卡上的缓存或临时目录。
+
+### 3.6 项目输出分类
+
+以下路径均相对于仓库根目录。新输出按用途归档，避免写入仓库根目录、源码目录或临时随建的缓存目录。
+
+| 路径 | 输出内容与保留要求 |
+| --- | --- |
+| `data/raw/` | 需要保留的原始数据与供应商响应 |
+| `data/processed/` | 标准化数据和中间处理产物，大型可丢弃工作文件使用 SSD 临时目录 |
+| `data/database/paper.sqlite3` | 当前唯一日常模拟账户及采集、审计数据库，不按缓存清理 |
+| `data/processed/paper/rules/` | 每次运行使用的规则与假设快照，作为审计依据保留 |
+| `data/reports/paper/` | 单账户每日 JSON 报告与 `pipeline-latest.json` 运行摘要 |
+| `data/logs/` | 应用日志、systemd 输出和任务锁文件，运行中不可删除锁文件 |
+| `data/reports/validation/<task>/` | 按验证任务保存测试日志、JSON、CSV、图表和验收证据 |
+| `data/processed/systemd/` | 生成的待检查 systemd 单元及验证配置，安装位置由部署流程管理 |
+| `data/backups/` | 保留的备份路径约定，备份恢复目前按用户要求暂缓 |
+
+- 普通 CLI 的数据目录由 `FUNDPILOT_DATA_DIR` 控制。日频任务使用 `configs/daily.json` 中的绝对路径 `storage_root` 和 `data_dir`，不能假设修改环境变量会覆盖该配置。更换数据根目录时保持上述相对分类。
+- synthetic、mock 和实际公开数据验证使用独立工作目录及数据库，禁止写入日常 `paper.sqlite3`。需保留的验证数据必须记录用途及数据类型，不能仅因目录名称包含 validation 就当作可删除缓存。
+- 当前实机采集验证数据保留在 `data/database/validation-raspberry-pi/`，对应报告在 `data/reports/validation/raspberry-pi/`。systemd 冷启动验证使用 `data/database/daily-service-validation/`，日频流程验收证据在 `data/reports/validation/daily-pipeline/`。这些是既有验证位置，未连接第二个日常账户。
+- 覆盖率文件使用 `COVERAGE_FILE` 指定到验证报告目录，HTML 覆盖率也输出到该任务目录。默认 pytest 缓存通过命令参数指定到 SSD 缓存目录。
+- 持久化数据、日志、验证产物和真实环境配置按 `.gitignore` 管理，不提交金融数据。可复现的小型固定测试样本放在 `tests/fixtures/` 并标注 synthetic 或 mock。
+
+### 3.7 交互命令环境与临时文件生命周期
+
+在项目根目录运行命令前，先核对 `mountpoint /mnt/ssd` 和 `findmnt -T "$PWD"` 的结果。确认 SSD 可用后按本机约定设置以下环境，迁移设备时修改 `SSD_ROOT`。这些设置仅作用于当前 shell，尚未写入用户 shell 启动文件。
+
+```bash
+SSD_ROOT=/mnt/ssd
+export PATH="$SSD_ROOT/tools/uv/bin:$PATH"
+export XDG_CACHE_HOME="$SSD_ROOT/cache"
+export UV_CACHE_DIR="$XDG_CACHE_HOME/uv"
+export PIP_CACHE_DIR="$XDG_CACHE_HOME/pip"
+export RUFF_CACHE_DIR="$XDG_CACHE_HOME/ruff"
+export MYPY_CACHE_DIR="$XDG_CACHE_HOME/mypy"
+export MPLCONFIGDIR="$XDG_CACHE_HOME/matplotlib"
+export TMPDIR="$SSD_ROOT/tmp"
+export PYTHONDONTWRITEBYTECODE=1
+export OPENBLAS_NUM_THREADS=1
+export OMP_NUM_THREADS=1
+```
+
+- 新任务在 `$TMPDIR` 下通过 `mktemp -d` 或 `TemporaryDirectory` 创建唯一工作目录。任务完成后关闭数据库、文件和进程，将需保留的证据移入报告目录，再清理自己创建的临时文件。失败时如需留存现场，应在任务记录中注明位置和用途。
+- pytest 的 `tmp_path` 等临时内容由 `TMPDIR` 引导到 SSD。已有 `/mnt/ssd/tmp/pytest-of-smile/pytest-*` 是 pytest 自动生成的目录，属于框架管理的临时内容。清理前确认对应测试已结束，不对整个 `/mnt/ssd/tmp` 或共享缓存执行无差别删除。
+- 工具缓存可在相关进程退出后按需使用工具自带的清理命令处理。工具安装、虚拟环境、金融数据库、规则快照和验证证据各有独立用途，清理时须核对类别。备份恢复暂缓不改变历史金融数据删除须授权的要求。
+- 早期安装使用过项目内 `data/cache/`，后续离线验证使用过 `data/processed/test-tmp/`、`daily-test-tmp/`、`test-cache/` 和 `mypy-cache/`，这些本轮先前创建的临时目录已清理。后续统一使用全局 SSD 缓存和临时目录，不沿用这些历史临时路径。已有 `.pytest_cache/`、`__pycache__/` 等遗留项不代表推荐输出路径。
+- 临时 systemd 验证单元曾安装到 `/run/systemd/system/`，验证后已清理。正式 service 和 timer 位于 `/etc/systemd/system/`。这些是必要的小型系统文件，日常金融数据及应用日志仍写入 SSD。
+- 日频 systemd 服务已单独配置 `TMPDIR`、`XDG_CACHE_HOME`、`MPLCONFIGDIR` 和禁止生成字节码，不能假设交互 shell 的所有环境变量都会传入 systemd。具体部署与复现见 [树莓派原生运行说明](docs/deployment/raspberry-pi-native.md)。
+
 ---
 
 ## 4. Technology Stack
@@ -847,16 +910,26 @@ ChatGPT 订阅、Codex、dot 和外部 API 的能力应独立验证。
 
 外部接口测试单独标记。
 
-项目初始化后，建议提供以下命令：
+本机完成第 3.7 节的 SSD 检查与环境设置后，在项目根目录使用以下命令执行常规检查。
 
 ```bash
-uv sync
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
+uv sync --locked --group dev --extra research --extra analytics
+uv run --no-sync pytest -o cache_dir="$XDG_CACHE_HOME/fundpilot-pytest"
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
 ```
 
-开发过程中应根据实际项目配置更新上述命令。
+需要覆盖率证据时，先准备输出目录并显式指定文件位置。`--no-sync` 使用已同步的虚拟环境，保留当前已安装的可选依赖。
+
+```bash
+mkdir -p data/reports/validation/tests
+COVERAGE_FILE="$PWD/data/reports/validation/tests/.coverage" \
+  uv run --no-sync pytest --cov=fundpilot --cov-report=term-missing \
+  --cov-report=html:data/reports/validation/tests/htmlcov \
+  -o cache_dir="$XDG_CACHE_HOME/fundpilot-pytest"
+```
+
+开发过程中应根据实际项目配置更新上述命令。测试和脚本的输出路径参数也应按第 3.6 节明确设置。
 
 ---
 

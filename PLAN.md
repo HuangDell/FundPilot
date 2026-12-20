@@ -10,7 +10,7 @@
 | Current Phase | Phase 5 IN PROGRESS（最小日频运行器已完成离线验证，自动调度与连续观察待完成，P4 研究待办保留） |
 | Project Status | In Development |
 | Target Platform | Raspberry Pi 5 8GB |
-| Development Platform | WSL2 Ubuntu |
+| Development Platform | Raspberry Pi 5 (ARM64), repository and persistent data on SSD under `~/repo` |
 | Investment Market | Chinese OTC Mutual Funds |
 | Investment Channel | Alipay |
 | Initial Simulation Capital | 1,000 CNY |

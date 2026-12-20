@@ -8,6 +8,7 @@ from datetime import datetime
 from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
 
+from fundpilot.ai.daily import DailyInsightService
 from fundpilot.notifications.commands import format_daily_report
 from fundpilot.notifications.inbox import Inbox
 from fundpilot.scheduler.config import DailyConfig
@@ -26,8 +27,10 @@ class DailyPublisher:
         config: DailyConfig,
         chat_id: str,
         send: Callable[[str, str, str], None],
+        daily_ai: DailyInsightService | None = None,
     ) -> None:
         self.inbox, self.config, self.chat_id, self.send = inbox, config, chat_id, send
+        self.daily_ai = daily_ai
         self.next_poll = 0.0
         with inbox.connection() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS daily_outbox (
@@ -62,17 +65,14 @@ class DailyPublisher:
                     and report.snapshot is not None
                     and report.snapshot.data_mode == "actual"
                 ):
-                    content = format_daily_report(report)
-                    # 当前单基金报告远小于平台文本限制，拒绝静默截断。
-                    if len(json.dumps({"text": content}, ensure_ascii=False).encode()) > 20000:
-                        raise ValueError("daily message exceeds text size budget")
-                    key = str(uuid5(NAMESPACE_URL, f"fundpilot/daily/{self.chat_id}/{today}"))
                     with self.inbox.connection() as db:
-                        db.execute(
-                            """INSERT OR IGNORE INTO daily_outbox
-                            (chat_id,day,content,uuid,created_at) VALUES(?,?,?,?,?)""",
-                            (self.chat_id, str(today), content, key, now),
-                        )
+                        exists = db.execute(
+                            "SELECT 1 FROM daily_outbox WHERE chat_id=? AND day=?",
+                            (self.chat_id, str(today)),
+                        ).fetchone()
+                    if exists is None:
+                        self._enqueue_report(report, now)
+
         with self.inbox.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             # 飞书 UUID 去重窗口有限，超过十分钟的未确认发送保留为失败待检查。
@@ -108,4 +108,27 @@ class DailyPublisher:
             db.execute(
                 "UPDATE daily_outbox SET status=? WHERE chat_id=? AND day=?",
                 (status, self.chat_id, str(today)),
+            )
+
+    def _enqueue_report(self, report: PaperDayReport, now: float) -> None:
+        """先保存模型调用结果，再冻结发送正文，投递重试不再请求模型。"""
+        content = format_daily_report(report)
+        if self.daily_ai is not None:
+            try:
+                insight = self.daily_ai.analyze(report)
+            except Exception:
+                LOGGER.warning("AI 记录不可用，继续发送基础模拟日报")
+                insight = None
+            if insight:
+                content += "\n\n" + insight
+            elif self.daily_ai is not None:
+                content += "\n\nAI 解读本次不可用，以上为程序生成的模拟日报。"
+        if len(json.dumps({"text": content}, ensure_ascii=False).encode()) > 20000:
+            content = format_daily_report(report) + "\nAI 解读超过消息长度限制，本次跳过。"
+        key = str(uuid5(NAMESPACE_URL, f"fundpilot/daily/{self.chat_id}/{report.day}"))
+        with self.inbox.connection() as db:
+            db.execute(
+                """INSERT OR IGNORE INTO daily_outbox
+                (chat_id,day,content,uuid,created_at) VALUES(?,?,?,?,?)""",
+                (self.chat_id, str(report.day), content, key, now),
             )

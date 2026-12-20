@@ -4,5 +4,15 @@
   "daily_config": "/mnt/ssd/repo/FundPilot/configs/daily.json",
   "credentials_file": "/mnt/ssd/repo/FundPilot/data/processed/feishu/credentials.env",
   "daily_chat_id": null,
+  "daily_ai": {
+    "enabled": false,
+    "api_url": "",
+    "api_mode": "chat_completions",
+    "model": "",
+    "supports_json_schema": true,
+    "credentials_file": "/mnt/ssd/repo/FundPilot/data/processed/ai/credentials.env",
+    "reasoning_effort": "none",
+    "timeout": 30
+  },
   "inbox_limit": 100
 }

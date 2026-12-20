@@ -1,0 +1,10 @@
+{
+  "enabled": false,
+  "api_url": "",
+  "api_mode": "chat_completions",
+  "model": "",
+  "supports_json_schema": true,
+  "credentials_file": "/mnt/ssd/repo/FundPilot/data/processed/ai/credentials.env",
+  "reasoning_effort": "none",
+  "timeout": 30
+}

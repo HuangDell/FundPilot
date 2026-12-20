@@ -6,6 +6,8 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from fundpilot.ai.config import DailyAIConfig
+
 
 class FeishuSecrets(BaseSettings):
     """凭证由受限本地文件或环境变量提供。"""
@@ -26,6 +28,7 @@ class FeishuConfig(BaseModel):
     daily_config: Path
     credentials_file: Path
     daily_chat_id: str | None = Field(default=None, pattern=r"^oc_[A-Za-z0-9]+$")
+    daily_ai: DailyAIConfig | None = None
     inbox_limit: int = Field(default=100, ge=1, le=1000)
 
     @model_validator(mode="after")
@@ -35,6 +38,12 @@ class FeishuConfig(BaseModel):
                 raise ValueError("configuration paths must be absolute")
             if not path.resolve().is_relative_to(self.storage_root.resolve()):
                 raise ValueError("configuration path escapes storage_root")
+        if self.daily_ai is not None:
+            path = self.daily_ai.credentials_file
+            if not path.is_absolute() or not path.resolve().is_relative_to(
+                self.storage_root.resolve()
+            ):
+                raise ValueError("AI credentials path escapes storage_root")
         return self
 
     def secrets(self) -> FeishuSecrets:

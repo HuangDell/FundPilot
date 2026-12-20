@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
+from fundpilot.ai.daily import DailyInsightService
 from fundpilot.notifications.commands import ReadOnlyCommands, clean_text
 from fundpilot.notifications.config import FeishuSecrets
 from fundpilot.notifications.daily import DailyPublisher
@@ -106,6 +107,7 @@ def connect(
     inbox: Inbox,
     commands: ReadOnlyCommands,
     daily_chat_id: str | None = None,
+    daily_ai: DailyInsightService | None = None,
 ) -> None:
     """启动官方长连接，群聊和私聊使用相同命令。"""
     import lark_oapi as lark  # type: ignore[import-untyped]
@@ -178,7 +180,11 @@ def connect(
         .build()
     )
     stop = threading.Event()
-    publish = DailyPublisher(inbox, commands.config, daily_chat_id, send) if daily_chat_id else None
+    publish = (
+        DailyPublisher(inbox, commands.config, daily_chat_id, send, daily_ai)
+        if daily_chat_id
+        else None
+    )
     worker = threading.Thread(
         target=run_worker,
         args=(inbox, commands, reply, stop, publish),

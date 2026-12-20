@@ -15,7 +15,7 @@
 | Investment Channel | Alipay |
 | Initial Simulation Capital | 1,000 CNY |
 | Real Trading | Manual |
-| Deployment | Not Started |
+| Deployment | Native ARM64 validation completed，systemd rollout pending |
 
 长期开发规范请参阅 AGENTS.md。
 
@@ -102,7 +102,7 @@ P3：长期研究方向，暂时不纳入主要开发路径。
 | 6 | 数据可视化及管理界面 | P1 | Pending |
 | 7 | AI分析与研究 | P1 | Pending |
 | 8 | 自动报告与消息通知 | P1 | Pending |
-| 9 | Raspberry Pi 生产部署 | P0 | Pending |
+| 9 | Raspberry Pi 生产部署 | P0 | IN PROGRESS（原生环境与依赖已验证，自动调度、备份及长期运行待完成） |
 | 10 | 长期策略评估与优化 | P1 | Pending |
 | 11 | 高级研究与扩展 | P2 | Pending |
 
@@ -121,13 +121,13 @@ ARM64 兼容性验证和最小化采集服务部署应提前进行，无需等�
 Priority: P0
 
 - [x] 检查 WSL Ubuntu 开发环境。
-- [ ] 检查 Raspberry Pi 操作系统。
-- [ ] 确认 Raspberry Pi 使用 64 位系统。
-- [ ] 确认 CPU 架构及可用内存。
-- [ ] 检查磁盘容量及存储设备。
+- [x] 检查 Raspberry Pi 操作系统（Debian 13.1，树莓派内核）。
+- [x] 确认 Raspberry Pi 使用 64 位系统（aarch64）。
+- [x] 确认 CPU 架构及可用内存（Pi 5，7.9 GiB）。
+- [x] 检查磁盘容量及存储设备（SSD ext4，可用约 890 GiB）。
 - [x] 验证 Python 3.11 或兼容版本。
 - [x] 验证 uv 安装。
-- [ ] 验证 Docker 和 Docker Compose。
+- [x] 验证 Docker 和 Docker Compose 版本及守护进程（28.5.1 / v2.40.2，未运行容器，本项目采用原生部署）。
 - [x] 确认系统时间同步。
 - [ ] 验证开发电脑与树莓派之间的网络连接。
 
@@ -139,13 +139,13 @@ Priority: P0
 
 | Framework | Purpose | Status |
 | --- | --- | --- |
-| AKShare | 金融数据获取 | Completed：1.20.82，公开接口已验证 |
-| xalpha | 基金净值及回测 | Completed：1.20.82，公开接口已验证 |
+| AKShare | 金融数据获取 | 1.20.82，日频公开接口已在 ARM64 验证 |
+| xalpha | 基金净值及回测 | 0.13.0，x86_64 可导入但定投现金流有已知限制，ARM64 本轮跳过 |
 | CJQuant | 场外基金回测 | Pending |
-| DuckDB | 历史数据存储 | Completed：1.20.82，公开接口已验证 |
-| PyArrow | Parquet读写 | Completed：1.20.82，公开接口已验证 |
-| QuantStats | 绩效分析 | Completed：1.20.82，公开接口已验证 |
-| PyPortfolioOpt | 组合优化 | Completed：1.20.82，公开接口已验证 |
+| DuckDB | 历史数据存储 | 2.0.1，ARM64 持久化重开通过 |
+| PyArrow | Parquet读写 | 26.0.1，ARM64 往返通过 |
+| QuantStats | 绩效分析 | 0.0.86，ARM64 指标检查通过 |
+| PyPortfolioOpt | 组合优化 | 1.6.0，ARM64 最小波动组合通过 |
 
 每个框架需要记录：
 
@@ -694,7 +694,7 @@ Priority: P1
 - [ ] 配置化调度与采集、完整性检查联动。
 - [ ] 隔离实际数据账户的连续运行观察。
 - [ ] 失败通知、容量监控、备份与恢复演练。
-- [ ] Raspberry Pi ARM64 实机验证，按用户要求暂不执行。
+- [x] Raspberry Pi ARM64 最小日频入口离线验证（188 项全量测试通过，实际账户连续观察仍待完成）。
 
 使用方法和边界见 [P5 每日模拟投资](docs/simulation/phase5-paper-trading.md)。当前不启动常驻服务，不标记 P5 完整验收通过。
 
@@ -922,9 +922,11 @@ Priority: P1
 
 ## 9.1 Deployment
 
-- [ ] 验证 ARM64 依赖。
-- [ ] 创建 Dockerfile。
-- [ ] 创建 compose.yaml。
+- [x] 验证当前核心、dev、research 和 analytics ARM64 依赖（xalpha 未安装）。
+- [x] 确认原生 uv 虚拟环境部署路线，后续使用 systemd。
+- [ ] 配置 systemd 服务与定时器。
+- [ ] 创建 Dockerfile（可选容器路线，DEFERRED）。
+- [ ] 创建 compose.yaml（可选容器路线，DEFERRED）。
 - [ ] 配置持久化存储。
 - [ ] 配置开机启动。
 - [ ] 配置服务自动恢复。
@@ -1602,3 +1604,32 @@ Known limitations:
 - 本轮只运行隔离 synthetic 测试，未向实际采集库写入账户或模拟交易，没有新增外部依赖。
 - 尚未启动常驻服务或自动任务，完整 P5 验收继续待办。下一步接入可配置调度与完整性检查，并建立隔离实际数据账户收集连续运行观察记录。
 - 失败通知、备份恢复、容量监控、报告保留策略及暂停记录持久化待补齐。Raspberry Pi ARM64 按用户要求暂不验证。
+
+### 2026-12-20 — Raspberry Pi ARM64 原生验证
+
+#### 完成工作
+
+- 确认 Raspberry Pi 5、aarch64、Debian 13.1、内存 7.9 GiB，项目位于 SSD，业务时区与 NTP 正常。单次温度 46.6℃，未报告降频。
+- 按用户确认在 `/mnt/ssd/tools/uv` 安装 uv 0.14.0，缓存与临时文件分别放在 `/mnt/ssd/cache` 和 `/mnt/ssd/tmp`，未按用户分目录。早期项目内 bootstrap 缓存已清理。
+- 使用系统 Python 3.13.5 创建 `.venv`，按既有锁文件安装 dev、research、analytics 共 86 个包，不修改系统 Python 或锁文件。下载成功，未触发取消代理重试。
+- 框架脚本增加显式 `--skip-xalpha` 和环境信息，允许独立验证已安装的研究分析依赖，跳过项明确记录。
+- 按用户偏好采用原生运行路线，Docker 为可选方案。已检查 Docker 与 Compose 版本和守护进程，没有运行容器或变更现有服务。
+- 新增原生运行说明与技术决策 0008，校正框架状态表中沿用 AKShare 版本的错误记录。
+
+#### 验证结果
+
+- ARM64 全量 `pytest --cov=fundpilot --cov-report=term-missing -q` 为 188 passed，6.72 秒，总语句覆盖率 88%，P5 运行器覆盖率 93%。
+- 收尾全量测试再次通过，`ruff check .`、`ruff format --check .`、`mypy src scripts/run_paper_day.py`、离线锁文件检查与 `git diff --check` 均通过，21 个本地文档链接有效。
+- DuckDB 重开、Parquet 往返、QuantStats 指标和 PyPortfolioOpt 最小波动组合通过。
+- synthetic 模拟示例、场外回放、P4 研究验证、P5 CLI 帮助及隔离数据库 doctor 通过，输出 JSON 可解析。
+- 实际采集使用独立验证库，截至 2026-12-18 的基金净值、指数日线和开放日分别保存 2,671、2,663、2,663 条，三个任务质量评分均为 100。没有重复主键，SQLite `integrity_check` 为 `ok`。
+- 相同结束日期再次采集时三类新增版本均为 0，质量评分保持 100，验证实机增量重跑幂等。
+- 定投示例首次因缺少原开发机 CSV 而未执行，随后从本次实际净值验证库导出 CSV 后成功生成报告和收益曲线。示例为零费率模拟，不代表真实投资收益。
+- 详细复现命令与本地证据位置见 `docs/deployment/raspberry-pi-native.md`。
+
+#### 限制与下一步
+
+- 本轮未建立持续运行的实际数据模拟账户，未注册 systemd 单元或自动任务，未修改用户 shell 启动文件。
+- xalpha、分钟行情、数据源授权、真实渠道一致性和连续运行仍未完成验证。历史净值的本次获取时间不代表历史发布时间。
+- Docker 数据目录仍位于 SD 卡，本项目原生运行不依赖该目录，本轮未迁移或修改其他服务。
+- P4 与 P5 保持 IN PROGRESS。下一阶段接入 systemd 调度、数据完整性检查、隔离实际数据账户，并补齐备份恢复与连续观察。

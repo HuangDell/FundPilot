@@ -60,7 +60,7 @@ uv run python scripts/example_simulation.py
 
 默认只写临时数据库，示例输出均为模拟结果。接口与限制见
 [模拟引擎说明](docs/simulation/phase3.md)。Phase 2 已提供基金净值、指数日线和交易日历的离线可测采集链路，实际采集命令为
-`uv run fundpilot collect --universe configs/universe.json`。盘中数据及 Raspberry Pi ARM64 实机仍待验证，详见
+`uv run fundpilot collect --universe configs/universe.json`。日频链路已通过 Raspberry Pi ARM64 实机验证，盘中数据和长期运行仍待验证，详见
 [Phase 2 数据平台说明](docs/data/phase2-data-platform.md)。
 
 ## 场外基金历史回放
@@ -80,3 +80,8 @@ uv run python scripts/example_fund_backtest.py
 具备独立账户、每日幂等、中断回滚和 JSON 日报。入口读取本地已公布净值及显式产品规则，
 所需数据缺失时暂停新信号。当前需逐次执行，自动调度和连续运行观察待完成。
 参数、准备步骤及限制见 [P5 运行说明](docs/simulation/phase5-paper-trading.md)。
+
+## Raspberry Pi 原生部署
+
+当前采用 uv 虚拟环境，后续接入 systemd，Docker 为可选方案。树莓派上已通过 188 项离线测试及实际日频采集验证，尚未启动自动任务或完成连续运行验收。
+SSD 工具与缓存目录、安装和复现命令见 [原生运行说明](docs/deployment/raspberry-pi-native.md)。

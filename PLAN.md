@@ -7,7 +7,7 @@
 | Project | FundPilot |
 | Version | 0.0.1 |
 | Created | 2026-12-19 |
-| Current Phase | Phase 4 fund replay integrated; broader Phase 2 data and Phase 4 research pending |
+| Current Phase | Phase 4 IN PROGRESS（验收复核发现绩效与对照实验阻塞项，Phase 5 尚未启动） |
 | Project Status | In Development |
 | Target Platform | Raspberry Pi 5 8GB |
 | Development Platform | WSL2 Ubuntu |
@@ -97,7 +97,7 @@ P3：长期研究方向，暂时不纳入主要开发路径。
 | 1 | 项目基础设施 | P0 | Completed |
 | 2 | 金融数据平台 | P0 | IN PROGRESS（已完成日频基础链路，盘中及扩展数据待补） |
 | 3 | 基金交易模拟引擎 | P0 | Completed (offline synthetic validation) |
-| 4 | 量化策略与回测 | P0 | IN PROGRESS（策略协议、四个基准策略和最小回测已完成） |
+| 4 | 量化策略与回测 | P0 | IN PROGRESS（核心回放已实现，绩效正确性与实验追溯待修复） |
 | 5 | 持续模拟投资 | P0 | Pending |
 | 6 | 数据可视化及管理界面 | P1 | Pending |
 | 7 | AI分析与研究 | P1 | Pending |
@@ -562,7 +562,7 @@ Priority: P0
 
 - [x] 指定历史时间范围。
 - [x] 指定初始资金。
-- [x] 支持周期性新增资金。
+- [x] 支持周期性新增资金（仅简化引擎，场外基金回放待接入）。
 - [x] 支持不同投资频率。
 - [x] 支持多个策略。
 - [x] 支持多个基金。
@@ -578,18 +578,18 @@ Priority: P0
 Priority: P0
 
 - [x] 累计盈亏。
-- [x] 总收益率。
-- [x] 年化收益率。
-- [x] 最大回撤。
-- [x] 年化波动率。
-- [x] Sharpe Ratio。
-- [x] Sortino Ratio。
-- [x] XIRR。
-- [x] TWR。
+- [x] 总收益率（当前按累计投入计算，统一现金流口径待复核）。
+- [ ] 年化收益率（已有实现，新增资金场景口径待修正）。
+- [ ] 最大回撤（已有实现，新增资金与首次费用场景存在错误）。
+- [ ] 年化波动率（已有实现，收益序列尚未剔除外部现金流）。
+- [ ] Sharpe Ratio（已有实现，依赖收益序列修正）。
+- [ ] Sortino Ratio（已有实现，现金流与年化尺度待修正）。
+- [ ] XIRR（已有实现，现金流符号错误且求根失败被报告为零）。
+- [ ] TWR（已有实现，首次交易费用未纳入收益基准）。
 - [x] 交易次数。
 - [x] 交易成本。
 - [x] 资金利用率（由快照现金和持仓可计算）。
-- [x] 相对基准收益（提供 `compare` 结果整理；自动基准运行仍待补）。
+- [ ] 相对基准收益（已有 `compare` 结果整理，但日期、现金流和配置一致性约束不足）。
 
 ## 4.6 Research Validation
 
@@ -1127,7 +1127,9 @@ MVP 不强制依赖：
 
 ### Phase 4 — Strategy and Backtesting
 
-Phase 2 日频数据基础链路和 Phase 3 模拟引擎已完成当前可验证范围。当前已实现策略协议、四个基准策略、最小回测引擎和确定性绩效指标。下一步接通真实产品规则和数据可用性假设，再推进实验持久化与参数搜索。
+Phase 2 日频基础链路、Phase 3 模拟引擎及 Phase 4 场外基金回放已完成各自已记录的离线验证。2026-12-20 阶段复核确认 P4 尚未满足完整验收条件，P5 保持 Pending。当前优先修复 XIRR、外部现金流及首次费用下的绩效计算，再补齐公平比较、策略实例生命周期和实验报告持久化。详见 [P4 验收复核](docs/strategies/phase4-readiness.md)。
+
+已制定 [P4 修正计划](docs/strategies/phase4-correction-plan.md)，状态为待实施。本轮按绩效修正、比较与状态隔离、最小报告保存三个步骤推进。参数搜索、场外新增资金和完整再平衡继续保留待办。计划建议修正验收后先启动 P5 最小日频范围，P4 整体继续保持 IN PROGRESS，当前不切换阶段。
 
 以下 Sprint 0 记录保留为历史计划，实际结果参见后续开发日志。
 
@@ -1470,3 +1472,39 @@ Known limitations:
 #### 下一步
 
 实现统一回放报告与实验结果持久化，并补齐再平衡资金计划及外部现金流对接。继续积累实际可用时间和历史产品规则，保留 Phase 2 未完成项。
+
+
+### 2026-12-20 — Phase 4 阶段验收复核
+
+#### 本次工作
+
+- 对照 P4 任务与六项验收标准审查已有实现，并运行全量离线检查。
+- 新增 `docs/strategies/phase4-readiness.md`，记录问题重现、验收证据和修复顺序。
+- 校正已实现但尚不正确的绩效任务状态，保留已有开发日志作为历史记录。
+- 本次为验收复核，没有修改业务计算或交易实现，没有启动 P5 服务。
+
+#### 验证结果
+
+- `pytest --cov=fundpilot --cov-report=term-missing` 为 146 passed，总语句覆盖率 88%。
+- `ruff check .`、`ruff format --check .` 和 `mypy src` 均通过。
+- synthetic 场外回放示例执行成功，输出 JSON 可解析，期末模拟资产 148.53。
+- 独立 synthetic 样例确认整年 10% 增长的 XIRR 错报为 0。
+- 首次 1% 费用后价格不变时，TWR 和最大回撤均错报为 0。
+- 价格下跌 50% 同时新增 100 元时，最大回撤错报为 0。
+- `compare` 接受日期不同或现金流不同的结果。复用同一有状态定投实例会改变交易日期。
+
+#### 阶段决定与限制
+
+- P4 保持 IN PROGRESS，P5 保持 Pending，暂不满足用户提出的“没问题后进入 P5”条件。
+- 参数搜索、实验持久化、统一场外绩效与基准报告、外部新增资金和再平衡执行仍待补齐。
+- 真实历史可用时间、历史规则、Raspberry Pi ARM64 和长期运行仍未完成验证。
+- 下一步先修复绩效及比较约束，补齐 P4 验收后再进入持续模拟投资。
+
+### 2026-12-20 — P4 修正计划制定
+
+- 新增 `docs/strategies/phase4-correction-plan.md`，列明三个实施步骤、涉及模块、固定验收样例与完成检查。
+- 本轮范围为绩效正确性、公平比较与策略状态隔离、最小 JSON 报告保存，沿用现有模块与依赖。
+- 参数搜索、场外新增资金、完整再平衡及研究验证继续保留待办，不标记完成。
+- 提出修正验收后先启动 P5 最小日频范围的建议，P4 整体继续保持 IN PROGRESS，P5 当前仍为 Pending。
+- 本次仅更新文档，没有实施修复或启动服务。全量离线 pytest 为 146 passed，文档相对链接检查及 `git diff --check` 通过。
+- 下一步从绩效回归测试和修正开始，按三个步骤分别验收。

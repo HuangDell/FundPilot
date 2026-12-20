@@ -5,11 +5,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
 from fundpilot.backtesting.engine import BacktestError
+from fundpilot.backtesting.experiment import copy_strategy, experiment_inputs
+from fundpilot.backtesting.metrics import metric_report
+from fundpilot.backtesting.models import BacktestSnapshot
 from fundpilot.simulation.calendar import SHANGHAI, FundCalendar
 from fundpilot.simulation.engine import SimulationEngine
 from fundpilot.simulation.models import NAV, ZERO, Account, Model, ProductRules, Snapshot
@@ -41,9 +44,13 @@ class FundBacktestResult(Model):
     snapshots: tuple[Snapshot, ...]
     account: Account
     assumptions: tuple[str, ...] = ()
+    metrics: dict[str, float | None] = Field(default_factory=dict)
+    metric_reasons: dict[str, str] = Field(default_factory=dict)
+    experiment: dict[str, Any] | None = None
 
 
 class FundBacktestConfig(Model):
+    trading_days: tuple[date, ...] = ()
     initial_cash: Decimal = Field(gt=0, allow_inf_nan=False)
     data_mode: Literal["synthetic", "actual"] = "synthetic"
     assumptions: tuple[str, ...] = ()
@@ -95,6 +102,16 @@ class FundBacktestEngine:
         config: FundBacktestConfig,
     ) -> FundBacktestResult:
         """先推进确认和到账，再生成信号并记录快照。仅支持申购金额、赎回份额。"""
+        strategy = copy_strategy(strategy)
+        experiment = experiment_inputs(
+            strategy,
+            "fund",
+            config,
+            steps=steps,
+            navs=navs,
+            calendars=self.calendars,
+            rules=self.rules,
+        )
         if not steps or any(a.at >= b.at for a, b in zip(steps, steps[1:], strict=False)):
             raise BacktestError("steps must be nonempty and strictly ordered")
         if len({step.at.astimezone(SHANGHAI).date() for step in steps}) != len(steps):
@@ -162,10 +179,29 @@ class FundBacktestEngine:
                             "backtest", step.at, navs, expected_nav_days=step.valuation_days
                         )
                     )
+                metric_snapshots = [
+                    BacktestSnapshot(
+                        day=s.day,
+                        at=s.at,
+                        cash=s.available_cash,
+                        positions={},
+                        prices={},
+                        market_value=ZERO,
+                        total_assets=s.total_assets,
+                        contributed=s.contributed,
+                    )
+                    for s in snapshots
+                ]
+                metrics, reasons = metric_report(
+                    metric_snapshots, (), config.initial_cash, trading_days=config.trading_days
+                )
                 return FundBacktestResult(
                     strategy_id=strategy.strategy_id,
                     strategy_version=strategy.version,
                     snapshots=tuple(snapshots),
                     account=repository.get("backtest"),
                     assumptions=config.assumptions,
+                    metrics=metrics,
+                    metric_reasons=reasons,
+                    experiment=experiment,
                 )

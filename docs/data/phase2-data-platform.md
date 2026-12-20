@@ -25,6 +25,13 @@ uv run fundpilot collect --universe configs/universe.json
 - `ruff format --check .` 通过。
 - `mypy src` 通过。
 - 在网络允许的运行中，AKShare 对基金 `110020`、指数 `sh000300` 和交易日历的 2026-12-01 至 2026-12-18 区间各返回 14 条记录。以 2026-12-18 为截止日的真实采集任务三个批次均质量评分 100，数据库保存基金净值 2,671 条、指数日线 2,663 条和交易日历 2,663 条。该次探测只证明接口可调用，不代表数据源长期可用或授权范围已经确认。
+- 2026-12-20 对本地数据库执行完整性复核。`fund_nav`、`index_daily` 和 `trading_calendar` 分别为 2,671、2,663 和 2,663 条，研究标的日期范围为 2016-01-04 至 2026-12-18，三类表均未发现重复主键。历史任务审计中保留两条 `calendar_unavailable` 质量事件，因此不能把首次历史采集表述为日期完整性已证明。
+
+归档检查可以重复执行：
+
+```bash
+uv run python scripts/validate_data_archive.py
+```
 
 ## 仍待完成
 

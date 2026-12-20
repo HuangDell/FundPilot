@@ -320,3 +320,65 @@ def test_signal_validation(kind):
     else:
         with pytest.raises(BacktestError, match="identity" if kind == "identity" else "available"):
             run(CustomStrategy())
+
+
+def test_fund_strategy_reuse_isolated_and_report_replays(tmp_path):
+    import json
+
+    from fundpilot.backtesting.report import save_report
+
+    strategy = FixedDcaStrategy("000001", D("10"), interval=3)
+    original = run(strategy=strategy)
+    assert run(strategy=strategy) == original
+    assert strategy._decisions == 0
+    assert original.metrics["final_assets"] == float(original.snapshots[-1].total_assets)
+    path = tmp_path / "fund.json"
+    save_report(path, [original])
+    saved = json.loads(path.read_text())["results"][0]
+    inputs = saved["experiment"]
+    replay = FundBacktestEngine(
+        [FundCalendar.model_validate(c) for c in inputs["calendars"]],
+        [ProductRules.model_validate(r) for r in inputs["rules"]],
+    ).run(
+        FixedDcaStrategy("000001", D("10"), interval=3),
+        [FundBacktestStep.model_validate(s) for s in inputs["steps"]],
+        [NAV.model_validate(n) for n in inputs["navs"]],
+        FundBacktestConfig.model_validate(inputs["config"]),
+    )
+    assert replay == original
+    assert saved["account"]["orders"]["0/0"]["reason"]
+
+
+def test_fund_report_preserves_pending_and_assumptions(tmp_path):
+    import json
+
+    from fundpilot.backtesting.report import save_report
+
+    config = FundBacktestConfig(initial_cash=D("100"), assumptions=("synthetic timing",))
+    result = engine().run(BuyAndHoldStrategy("000001"), [step(6, 3)], [nav(3, "1")], config)
+    path = tmp_path / "pending.json"
+    save_report(path, [result])
+    saved = json.loads(path.read_text())["results"][0]
+    assert saved["account"] == result.account.model_dump(mode="json")
+    assert saved["snapshots"][0]["frozen_cash"] == "100"
+    assert saved["assumptions"] == ["synthetic timing"]
+    assert saved["metrics"]["xirr"] is None
+    assert saved["metric_reasons"]["xirr"]
+
+
+def test_fund_report_rejects_different_rules_and_mixed_engines(tmp_path):
+    from fundpilot.backtesting.engine import BacktestEngine
+    from fundpilot.backtesting.models import BacktestConfig, BacktestPoint
+    from fundpilot.backtesting.report import save_report
+
+    first = run()
+    different = run(purchase_tiers=(PurchaseTier(fee=Fee(rate=D(".01"))),))
+    with pytest.raises(ValueError, match="different experiment"):
+        save_report(tmp_path / "different.json", [first, different])
+    simple = BacktestEngine().run(
+        CashStrategy(),
+        [BacktestPoint(day=at(6).date(), at=at(6), prices={})],
+        BacktestConfig(initial_cash=D("100"), fee_rate=D("0")),
+    )
+    with pytest.raises(ValueError, match="mix execution"):
+        save_report(tmp_path / "mixed.json", [first, simple])

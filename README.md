@@ -73,3 +73,10 @@ uv run python scripts/example_fund_backtest.py
 
 支持未知价申赎、冻结资金、批次费用和确认到账延迟。当前仅支持初始资金、
 申购金额及赎回份额，详见 [回放说明](docs/strategies/fund-backtesting.md)。
+
+## Phase 5 每日模拟投资
+
+已提供持久化日频入口 `scripts/run_paper_day.py`，支持 Cash、Buy and Hold 和 Fixed DCA，
+具备独立账户、每日幂等、中断回滚和 JSON 日报。入口读取本地已公布净值及显式产品规则，
+所需数据缺失时暂停新信号。当前需逐次执行，自动调度和连续运行观察待完成。
+参数、准备步骤及限制见 [P5 运行说明](docs/simulation/phase5-paper-trading.md)。

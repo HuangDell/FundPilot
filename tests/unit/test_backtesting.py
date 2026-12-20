@@ -186,3 +186,47 @@ def test_signal_and_context_contracts():
                 )
             },
         )
+
+
+@pytest.mark.parametrize("added", ["0", "50"])
+def test_xirr_annual_growth(added):
+    start = date(2024, 1, 1)
+    points = [point(start, "1"), point(start + timedelta(days=365), "1.1")]
+    flows = [CashFlow(at=points[0].at, amount=D(added), reason="synthetic")] if D(added) else []
+    result = BacktestEngine().run(
+        BuyAndHoldStrategy("000001"),
+        points,
+        BacktestConfig(initial_cash=D("100"), fee_rate=D("0")),
+        flows,
+    )
+    assert result.metrics["xirr"] == pytest.approx(0.1)
+
+
+def test_first_fee_and_deposit_drawdown():
+    points = [point(date(2024, 1, 1), "1"), point(date(2024, 1, 2), "1")]
+    config = BacktestConfig(initial_cash=D("100"), fee_rate=D(".01"))
+    result = BacktestEngine().run(BuyAndHoldStrategy("000001"), points, config)
+    assert result.metrics["twr"] == pytest.approx(-0.01)
+    assert result.metrics["maximum_drawdown"] == pytest.approx(-0.01)
+    points[1] = point(date(2024, 1, 2), ".5")
+    flows = [CashFlow(at=points[1].at, amount=D("100"), reason="synthetic")]
+    result = BacktestEngine().run(
+        BuyAndHoldStrategy("000001"), points, config.model_copy(update={"fee_rate": D("0")}), flows
+    )
+    assert result.metrics["twr"] == pytest.approx(-0.5)
+    assert result.metrics["maximum_drawdown"] == pytest.approx(-0.5)
+
+
+@pytest.mark.parametrize(
+    "strategy",
+    [
+        FixedDcaStrategy("000001", D("10"), interval=3),
+        RebalanceStrategy({"000001": D("1")}, interval=3),
+    ],
+)
+def test_reused_strategy_is_isolated(strategy):
+    points = [point(date(2024, 1, i), "1") for i in (1, 2)]
+    config = BacktestConfig(initial_cash=D("100"), fee_rate=D("0"))
+    first = BacktestEngine().run(strategy, points, config)
+    assert first == BacktestEngine().run(strategy, points, config)
+    assert strategy._decisions == 0

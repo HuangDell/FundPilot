@@ -3,7 +3,8 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-from fundpilot.backtesting.metrics import calculate_metrics
+from fundpilot.backtesting.experiment import copy_strategy, experiment_inputs
+from fundpilot.backtesting.metrics import metric_report
 from fundpilot.backtesting.models import (
     BacktestConfig,
     BacktestPoint,
@@ -29,6 +30,8 @@ class BacktestEngine:
         config: BacktestConfig,
         flows: Sequence[CashFlow] = (),
     ) -> BacktestResult:
+        strategy = copy_strategy(strategy)
+        experiment = experiment_inputs(strategy, "simplified", config, points=points, flows=flows)
         if not points:
             raise BacktestError("points cannot be empty")
         if list(points) != sorted(points, key=lambda point: point.at):
@@ -39,6 +42,9 @@ class BacktestEngine:
             raise BacktestError("cash flows must be ordered")
         if any(flow.at < points[0].at or flow.at > points[-1].at for flow in flows):
             raise BacktestError("cash flow outside backtest range")
+        decision_times = {point.at for point in points}
+        if any(flow.at not in decision_times for flow in flows):
+            raise BacktestError("cash flows require exact decision times")
         cash = config.initial_cash
         contributed = config.initial_cash
         positions: dict[str, Decimal] = {}
@@ -46,6 +52,21 @@ class BacktestEngine:
         trades: list[Trade] = []
         flow_index = 0
         for index, point in enumerate(points):
+            visible_before = {
+                symbol: price
+                for symbol, price in point.prices.items()
+                if price.available_at <= point.at
+            }
+            if any(value and symbol not in visible_before for symbol, value in positions.items()):
+                raise BacktestError("missing valuation price for held position")
+            assets_before_flow = cash + sum(
+                (
+                    value * visible_before[symbol].value
+                    for symbol, value in positions.items()
+                    if value
+                ),
+                Decimal(0),
+            )
             while flow_index < len(flows) and flows[flow_index].at <= point.at:
                 cash += flows[flow_index].amount
                 contributed += flows[flow_index].amount
@@ -126,8 +147,12 @@ class BacktestEngine:
                     market_value=market_value,
                     total_assets=cash + market_value,
                     contributed=contributed,
+                    assets_before_flow=assets_before_flow,
                 )
             )
+        metrics, reasons = metric_report(
+            snapshots, flows, config.initial_cash, trading_days=config.trading_days
+        )
         return BacktestResult(
             strategy_id=strategy.strategy_id,
             strategy_version=strategy.version,
@@ -135,20 +160,35 @@ class BacktestEngine:
             snapshots=tuple(snapshots),
             trades=tuple(trades),
             cash_flows=tuple(flows),
-            metrics=calculate_metrics(snapshots, flows, float(config.initial_cash)),
+            metrics=metrics,
+            metric_reasons=reasons,
+            experiment=experiment,
         )
 
 
-def compare(results: Sequence[BacktestResult]) -> list[dict[str, float | str]]:
+def compare(results: Sequence[BacktestResult]) -> list[dict[str, float | str | None]]:
     """按总收益和风险指标整理同一实验配置下的策略结果。"""
     if not results:
         raise BacktestError("at least one result is required")
+    if any(not isinstance(result, BacktestResult) for result in results):
+        raise BacktestError("cannot mix execution engines")
     first = results[0]
+    if any(result.experiment is None for result in results):
+        raise BacktestError("missing experiment inputs")
     for result in results[1:]:
         if result.initial_cash != first.initial_cash:
             raise BacktestError("results have different initial cash")
-        if len(result.snapshots) != len(first.snapshots):
+        if [(s.day, s.at) for s in result.snapshots] != [(s.day, s.at) for s in first.snapshots]:
             raise BacktestError("results have different time ranges")
+        if [(f.at, f.amount) for f in result.cash_flows] != [
+            (f.at, f.amount) for f in first.cash_flows
+        ]:
+            raise BacktestError("results have different cash flows")
+        assert result.experiment is not None and first.experiment is not None
+        if {k: v for k, v in result.experiment.items() if k != "strategy"} != {
+            k: v for k, v in first.experiment.items() if k != "strategy"
+        }:
+            raise BacktestError("results have different experiment inputs")
     return [
         {
             "strategy_id": result.strategy_id,

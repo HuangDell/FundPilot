@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -46,11 +46,17 @@ class Trade(BaseModel):
     strategy_version: str
     action: Literal["BUY", "SELL"]
     symbol: str
-    shares: Decimal = Field(gt=0)
+    shares: Decimal = Field(ge=0)
     price: Decimal = Field(gt=0)
     gross: Decimal = Field(gt=0)
     fee: Decimal = Field(ge=0)
     reason: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def zero_shares(self) -> "Trade":
+        if self.shares == 0 and not (self.action == "BUY" and self.fee == self.gross):
+            raise ValueError("zero shares require a purchase fully consumed by fees")
+        return self
 
 
 class BacktestSnapshot(BaseModel):
@@ -63,6 +69,7 @@ class BacktestSnapshot(BaseModel):
     market_value: Decimal = Field(ge=0)
     total_assets: Decimal = Field(ge=0)
     contributed: Decimal = Field(gt=0)
+    assets_before_flow: Decimal | None = Field(default=None, ge=0)
 
 
 class BacktestResult(BaseModel):
@@ -73,7 +80,9 @@ class BacktestResult(BaseModel):
     snapshots: tuple[BacktestSnapshot, ...]
     trades: tuple[Trade, ...]
     cash_flows: tuple[CashFlow, ...]
-    metrics: dict[str, float]
+    metrics: dict[str, float | None]
+    metric_reasons: dict[str, str] = Field(default_factory=dict)
+    experiment: dict[str, Any] | None = None
 
 
 class BacktestConfig(BaseModel):
@@ -81,6 +90,8 @@ class BacktestConfig(BaseModel):
     initial_cash: Decimal = Field(ge=0)
     fee_rate: Decimal = Field(ge=0, le=1)
     decision_frequency: int = Field(default=1, ge=1)
+    data_mode: Literal["synthetic", "actual"] = "synthetic"
+    trading_days: tuple[date, ...] = ()
 
     @model_validator(mode="after")
     def cash(self) -> "BacktestConfig":

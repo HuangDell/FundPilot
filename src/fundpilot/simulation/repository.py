@@ -1,7 +1,8 @@
 """账户完整状态日志，每个业务命令以 SQLite 原子事务提交。"""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from typing import TypeVar
 
@@ -117,9 +118,23 @@ class SimulationRepository:
 
     def __init__(self, store: SQLiteStore) -> None:
         self.store = store
+        self._atomic = False
         if store.connection.in_transaction:
             raise SimulationError("cannot initialize within an active transaction")
         store.connection.executescript(SCHEMA)
+
+    @contextmanager
+    def atomic(self) -> Iterator[None]:
+        """将多个账户命令合并为一个事务，失败时回滚全部状态及事件。"""
+        if self.store.connection.in_transaction or self._atomic:
+            raise SimulationError("nested simulation transaction is unsupported")
+        with self.store.transaction() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._atomic = True
+            try:
+                yield
+            finally:
+                self._atomic = False
 
     def get(self, account_id: str) -> Account:
         """从数据库读取独立账户副本。"""
@@ -178,10 +193,14 @@ class SimulationRepository:
         self, account_id: str, at: datetime, kind: str, operation: Callable[[Account], T]
     ) -> T:
         """串行读取和修改，异常发生时撤销全部现金、份额、状态和事件。"""
-        if self.store.connection.in_transaction:
+        if self.store.connection.in_transaction and not self._atomic:
             raise SimulationError("nested simulation transaction is unsupported")
-        with self.store.transaction() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        transaction = (
+            nullcontext(self.store.connection) if self._atomic else self.store.transaction()
+        )
+        with transaction as connection:
+            if not self._atomic:
+                connection.execute("BEGIN IMMEDIATE")
             account = self.get(account_id)
             before = account.model_dump_json()
             result = operation(account)

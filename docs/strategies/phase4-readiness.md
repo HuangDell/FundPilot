@@ -1,6 +1,34 @@
 # Phase 4 阶段验收复核
 
-## 结论
+## 本轮修复结果
+
+2026-12-20 根据本复核及修正计划完成代码修复，以下原始问题记录保留作历史证据。
+
+- XIRR 现金流符号已修正，100 到 110、同日追加 50 后到 165、期末追加资金三个样例均约为 10%。求根失败不再输出零。
+- 统一现金流分段收益，首次 1% 费用的 TWR 和回撤均为 -1%，下跌 50% 同时入金的 TWR 和回撤均为 -50%。额外覆盖交易前峰值与费用引起的回撤。
+- 年化收益采用 TWR。日频风险指标剔除外部资金，Sortino 年化尺度修正，使用 252 个观测、无风险及目标收益为零。收益序列从初始资金开始，首日包含初始交易费用。
+- 只有显式提供完整交易日列表并与快照一致、至少两个完整收益区间时才输出日频波动率。零波动的 Sharpe、零下行波动的 Sortino、同日 XIRR 等为 `null`，原因位于 `metric_reasons`。
+- `compare` 核验完整时间、入金、配置和实际市场输入，策略身份与参数允许不同。缺少实验输入的旧结果拒绝比较。
+- 两个引擎均复制策略，重复运行同一个未执行 DCA 实例结果一致。简化引擎另覆盖 Rebalance。
+- 场外回放复用绩效计算。本地 JSON 报告保存完整输入、数据及规则字段、可用时间、账户订单、假设、原因、比较，以及保存时的 Git 版本和 dirty 状态。默认拒绝覆盖。
+- 三个基准的相同条件比较，以及两个引擎的报告读取、重建输入和重跑一致性通过。未完成订单不强制结算。
+- 最新离线验证为 `pytest --cov=fundpilot` 173 passed，总覆盖率 87%，`ruff check .`、`ruff format --check .`、`mypy src` 和 `git diff --check` 通过。synthetic 场外示例输出可解析 JSON。
+
+### 接口变化与保留限制
+
+简化引擎入金时间必须精确匹配已有决策时点。调用方为日频风险年化提供 `trading_days`，
+并负责其开放日覆盖完整性。指标值允许为空。两个引擎的策略实例均应尚未执行，
+自定义策略需可深复制，其状态需能以 JSON 表达。不会自动重置一个已经被调用方执行过的实例。
+
+数据以完整实际输入留存作为标识，已有供应商版本字段保留，缺失的来源版本和发布时间不会补造。
+报告保存当前 Git revision 与 dirty 标记，不内嵌源代码补丁，未提交代码需要另外保留才能长期复现。
+报告不自动加载任意 Python 策略类，重放时由调用方显式创建策略并校验输入模型。
+
+参数搜索、研究验证、独立超额收益指标、场外新增资金及完整再平衡仍为待办。
+本轮不改变真实数据可用时间，不访问生产数据库，不启动 P5。
+P4 保持 IN PROGRESS，P5 保持 Pending。真实渠道和 Raspberry Pi ARM64 仍未验证。
+
+## 原始复核结论
 
 2026-12-20 在 Linux x86_64、Python 3.12.16 开发环境完成离线复核。
 Phase 4 保持 IN PROGRESS，Phase 5 保持 Pending。
@@ -68,7 +96,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal as D
 from zoneinfo import ZoneInfo
 
-from fundpilot.backtesting.engine import BacktestEngine, compare
+from fundpilot.backtesting.engine import BacktestEngine, BacktestError, compare
 from fundpilot.backtesting.models import BacktestConfig, BacktestPoint, CashFlow
 from fundpilot.strategies.baseline import BuyAndHoldStrategy, CashStrategy, FixedDcaStrategy
 
@@ -99,8 +127,12 @@ print("Drawdown with deposit, expected -0.5", loss.metrics["maximum_drawdown"])
 
 cash = run(CashStrategy(), flat)
 shifted = [point(start + timedelta(days=i), "1") for i in (10, 11)]
-print("Unequal dates accepted", len(compare([cash, run(CashStrategy(), shifted)])))
-print("Unequal cash flows accepted", len(compare([cash, run(CashStrategy(), flat, flows=flows)])))
+for label, other in (("dates", run(CashStrategy(), shifted)),
+                    ("cash flows", run(CashStrategy(), flat, flows=flows))):
+    try:
+        compare([cash, other])
+    except BacktestError as error:
+        print(f"Unequal {label} rejected", error)
 
 strategy = FixedDcaStrategy("x", D("10"), interval=3)
 first = run(strategy, flat)
